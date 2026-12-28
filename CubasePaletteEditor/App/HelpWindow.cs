@@ -43,7 +43,7 @@ public sealed class AboutWindow : Window
         })
             s.Children.Add(Para(text));
         var terms = Para("");
-        terms.Inlines.Add("For the full licence terms, see:"); terms.Inlines.Add(new LineBreak()); terms.Inlines.Add(Link("https://polyformproject.org/licenses/noncommercial/1.0.0/", "https://polyformproject.org/licenses/noncommercial/1.0.0/"));
+        terms.Inlines.Add("For the full licence terms, see:"); terms.Inlines.Add(new LineBreak()); terms.Inlines.Add(Link("https://polyformproject.org/licenses/noncommercial/1.0.0", "https://polyformproject.org/licenses/noncommercial/1.0.0"));
         s.Children.Add(terms);
         s.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFFD9DDE3), Margin = new(0, 18, 0, 2) });
         foreach (var text in new[]

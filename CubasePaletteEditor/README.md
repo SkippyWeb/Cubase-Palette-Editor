@@ -10,7 +10,7 @@ Build: `dotnet publish App -c Release -r win-x64 --self-contained false -p:Publi
 
 Build with .NET included: `dotnet publish App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out-full`
 
-Copyright © 2026 Skippy Studio. PolyForm Noncommercial License 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0/
+Copyright © 2026 Skippy Studio. PolyForm Noncommercial License 1.0.0: https://polyformproject.org/licenses/noncommercial/1.0.0
 
 Files:
 - Defaults.xml holds six color lists. The app edits only Event Colors (the track colors) and leaves the other five as they are.
