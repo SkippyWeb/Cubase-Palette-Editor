@@ -4,16 +4,9 @@
 
 <p align="center">Edit the track color palettes of Steinberg Cubase in a Windows app.<br><a href="https://www.skippystudio.nl">www.skippystudio.nl</a></p>
 
-## Download
 
-| Version | Size | Needs |
-|---|---|---|
-| **[Cubase Palette Editor with .NET](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.with.NET.exe)** (recommended) | 62 MB | Nothing else |
-| [Cubase Palette Editor, small version](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.4 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases).
-
-The program is not digitally signed, so Windows may show "Windows protected your PC". If you downloaded it from this page, click **More info** and then **Run anyway**.
+The **Cubase Palette Editor (CPE)** is a small Windows app for managing the track colors of Steinberg Cubase. It opens the color palettes that Cubase stores in its settings files and shows them as a clear list or grid. You can use it to change, name, sort and copy colors, and to separate them into sections with dividers. It also lets you keep several palettes side by side and choose which one is active in Cubase 16. This application was inspired by the [Cubendo Palette Editor](https://www.poundsound.uk/about/) from Marcus Dellicompagni
 
 ## What it does
 
@@ -75,3 +68,16 @@ This software is made available under the [PolyForm Noncommercial License 1.0.0]
 You are free to use, study, modify and redistribute the software for non-commercial purposes, provided that the original copyright notice and licence terms are retained. Commercial use, including incorporation into commercial products or services, is prohibited without prior written permission from Skippy Studio.
 
 Cubase is a trademark of Steinberg Media Technologies GmbH. This application is not made or endorsed by Steinberg.
+
+
+
+## Download
+
+| Version                                                      | Size   | Needs                                                        |
+| ------------------------------------------------------------ | ------ | ------------------------------------------------------------ |
+| **[Cubase Palette Editor with .NET](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.with.NET.exe)** (recommended) | 62 MB  | Nothing else                                                 |
+| [Cubase Palette Editor, small version](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.4 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+
+Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases).
+
+The program is not digitally signed, so Windows may show "Windows protected your PC". If you downloaded it from this page, click **More info** and then **Run anyway**.
