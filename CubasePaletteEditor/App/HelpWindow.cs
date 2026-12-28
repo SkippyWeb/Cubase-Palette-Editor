@@ -1,0 +1,188 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace PaletteEditor;
+
+/// <summary>Light pages for reading, while the rest of the app is dark.</summary>
+internal static class Paper
+{
+    public static readonly System.Windows.Media.Brush Back = Ui.Brush(0xFFFFFFFF), Side = Ui.Brush(0xFFF1F3F6), Ink = Ui.Brush(0xFF1F2328), Link = Ui.Brush(0xFF0B5CAD);
+    public static void Use(Window w) { w.ThemeMode = ThemeMode.Light; w.Background = Back; w.Foreground = Ink; }
+}
+
+public sealed class AboutWindow : Window
+{
+    public AboutWindow()
+    {
+        Paper.Use(this);
+        Title = "About"; Width = 640; MaxHeight = SystemParameters.WorkArea.Height; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var s = new StackPanel { Margin = new(28, 24, 28, 22) };
+        TextBlock.SetTextAlignment(s, TextAlignment.Center);
+        // The largest picture in the icon, so it stays sharp on every screen.
+        var icon = BitmapDecoder.Create(new Uri("pack://application:,,,/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.MaxBy(x => x.PixelWidth);
+        var image = new Image { Source = icon, Width = 80, Height = 80, Margin = new(0, 0, 0, 12) };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        s.Children.Add(image);
+        s.Children.Add(new TextBlock { Text = "Cubase Palette Editor (CPE)", FontSize = 20, FontWeight = FontWeights.SemiBold });
+        s.Children.Add(new TextBlock { Text = "Version 1.0, 28 December 26", Margin = new(0, 10, 0, 0) });
+        s.Children.Add(new TextBlock { Text = "Made with C#, WPF and .NET 10", FontSize = 11.5, Foreground = Ui.Brush(0xFF5B6470), Margin = new(0, 2, 0, 0) });
+        TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new(0, 14, 0, 0) };
+        s.Children.Add(new TextBlock(Link("www.skippystudio.nl", "https://www.skippystudio.nl")) { Margin = new(0, 8, 0, 0) });
+        foreach (var text in new[]
+        {
+            "Copyright © 2026 Skippy Studio.",
+            "This software is made available under the PolyForm Noncommercial License 1.0.0.",
+            "You are free to use, study, modify and redistribute the software for non-commercial purposes, provided that the original copyright notice and licence terms are retained.",
+            "Commercial use, including incorporation into commercial products or services, is prohibited without prior written permission from Skippy Studio.",
+        })
+            s.Children.Add(Para(text));
+        var terms = Para("");
+        terms.Inlines.Add("For the full licence terms, see:"); terms.Inlines.Add(new LineBreak()); terms.Inlines.Add(Link("https://polyformproject.org/licenses/noncommercial/1.0.0/", "https://polyformproject.org/licenses/noncommercial/1.0.0/"));
+        s.Children.Add(terms);
+        s.Children.Add(new Border { Height = 1, Background = Ui.Brush(0xFFD9DDE3), Margin = new(0, 18, 0, 2) });
+        foreach (var text in new[]
+        {
+            "This application has been tested on Windows 11.",
+            "This application has only been tested with Cubase Pro 16. Skippy Studio accepts no responsibility for any damage, data loss, unexpected behaviour, or other minor or major catastrophes resulting from the use of this application.",
+            "If future updates of Cubase change the underlying data structure of Defaults.xml or RAMPresets.xml then this application may stop working.",
+        })
+            s.Children.Add(Para(text));
+        s.Children.Add(new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 22, 0, 0) });
+        Content = new ScrollViewer { Content = s, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    }
+
+    private static Hyperlink Link(string text, string address)
+    {
+        var link = new Hyperlink(new Run(text)) { NavigateUri = new Uri(address), Foreground = Paper.Link };
+        link.RequestNavigate += (_, e) => Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        return link;
+    }
+}
+
+public sealed class HelpWindow : Window
+{
+    // A line that starts with "- " is a bullet; text before " :: " is shown in bold.
+    private static readonly (string Title, string Text)[] Topics =
+    [
+        ("What this app does", """
+            Cubase gives tracks and events a color from a list of colors. This app edits that list: the colors, their names and their order.
+            Cubase keeps the list in a settings file called Defaults.xml. Cubase 16 can also hold several color sets, in a second file, Presets\RAMPresets.xml. The app opens both together, shows every color set and marks the one that is active in Cubase with a star.
+            Defaults.xml also contains small color lists for other parts of Cubase, such as the Score Editor. The app does not show those and leaves them unchanged.
+            """),
+        ("Getting started", """
+            - 1. Close Cubase :: Cubase writes its own settings when it closes and would overwrite your changes. The app does not save to a Cubase version that is still running.
+            - 2. Open :: Click Open and choose your Cubase version. The app finds the versions on this computer. You can also choose a Defaults.xml yourself.
+            - 3. Edit :: Pick a palette on the left, a color in the middle, and change it on the right.
+            - 4. Save :: The old files are backed up first. Then start Cubase again.
+            """),
+        ("Positions matter", """
+            A Cubase track remembers the position of its color in the list, not the color itself. If "VOCALS" moves from position 15 to 16, tracks that used position 15 get whatever color is there now.
+            The app therefore warns you before existing colors move. Colors that moved show "was 15" in orange until you save.
+            - Nothing shifts when you :: change a color or name, add to the end, or use Paste over.
+            - Colors shift when you :: insert, delete, move, or cut colors that have others after them.
+            """),
+        ("Editing colors", """
+            Click a color. On the right you can drag in the color field and the hue bar, or type RGB, HSV or hex values. Changes show at once.
+            - Several colors :: Select more with Shift or Ctrl. A new color then applies to all of them.
+            - Back to the saved color :: Click the left half of the two-color bar.
+            - Naming quickly :: Double-click a color or press F2, type the name, and press Enter to go to the next one.
+            - Blend first to last :: Select three or more colors. The first and last stay; the ones in between become an even gradient. Dividers are skipped.
+            """),
+        ("Adding colors", """
+            - Add to end :: One new color after the last. Nothing shifts.
+            - Insert above :: One new color above the selection.
+            - Insert divider :: A row above the selection to separate sections. With nothing selected it goes to the end. Normally it is black with the name "---------------"; Options lets you choose another text and color.
+            - Add several… :: Up to 256 colors at once: identical, shades from dark to light, or a gradient between two colors. You choose the name, numbering and place.
+            """),
+        ("Moving and copying", """
+            - Drag :: Drag one or more selected colors to another position. Hold Ctrl to copy instead of move.
+            - To another palette :: Drag the colors onto a palette on the left. They are copied to its end.
+            - Copy, Cut, Paste insert :: Paste insert puts the colors below the selection, in this or another palette.
+            - Paste over :: Replaces colors from the first selected one on, so nothing shifts.
+            - Move to… :: Type the position number where the selection should start.
+            - To new palette… :: Copies or moves the selected colors to a palette of their own.
+            """),
+        ("List, Grid and Side by side", """
+            - List :: Names with hex and RGB values.
+            - Grid :: Color tiles, to judge the palette as a whole.
+            - Side by side :: The same palette twice, each scrolling separately. Scroll one list to the start and the other to the end, then drag colors across. Both show the same palette, so a change appears in both.
+            """),
+        ("Filter", """
+            Type part of a name in Filter, for example VOC, to see only colors with that text in their name. Capitals do not matter. Position numbers stay the real ones. Press Esc or Clear to see everything again.
+            - Copy filtered :: Copies every color the filter shows. Use Paste insert or Paste over in this or another palette.
+            - To new palette…, next to the filter :: Copies or moves every color the filter shows to a palette of their own.
+            - Delete filtered… :: Deletes every color the filter shows, after asking. For example, filter on "Color" to remove colors you never named. Check the list first: a name such as "Color FX" matches too.
+            """),
+        ("Palettes", """
+            - New… :: Start from scratch, from a predefined palette or from an existing one. You can also recolor an existing palette and keep its names, positions and dividers.
+            - Duplicate…, Rename…, Delete :: Work on the selected palette. The active palette (★) cannot be deleted.
+            - The palette named "Default" :: The color set that comes with Cubase 16. "Default" is only its name; it is active only if it has the star. The line below it says whether it still has the 16 factory colors or was edited. You can change its colors, but not rename or delete it.
+            - Set as Default :: Makes the selected palette the active one in Cubase. It gets the star.
+            - Factory reset :: Puts the 16 standard Cubase colors back into the selected palette. Its current colors and names are replaced, so duplicate the palette first if you want to keep them.
+            - My library :: Palettes that exist only in this app, for example to copy colors from.
+            """),
+        ("Saving and backups", """
+            Every save to Cubase first copies the old files to a new folder, "Palette Backups", next to Defaults.xml. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is.
+            To go back: close Cubase, click Backups and open the folder you want. Copy its Defaults.xml to the Cubase settings folder, and its RAMPresets.xml, if there is one, to the Presets folder inside it.
+            If Cubase changes the palettes in its files while this app is open, the app shows the new situation as soon as you return to it. Unsaved changes are kept.
+            Undo works until you save. After saving, use the backups.
+            """),
+        ("Options", """
+            Click the cog-wheel at the top.
+            - Backup folder :: Shows where backups go. Normally that is the folder "Palette Backups" next to Defaults.xml. Click Browse to choose another folder, for example on another drive; each Cubase version then gets its own subfolder there. Use default folder brings the normal folder back. Existing backups stay where they are. If the folder cannot be reached, the app does not save and tells you.
+            - Section dividers :: The text and color that Insert divider uses. Dividers already in your palettes do not change.
+            """),
+        ("Keyboard shortcuts", """
+            - Ctrl+O / Ctrl+S :: Open / Save
+            - Ctrl+Z / Ctrl+Y :: Undo / Redo
+            - Ctrl+F :: Filter. Esc clears it.
+            - Ctrl+A :: Select all colors in the list
+            - Ctrl+C / Ctrl+X / Ctrl+V :: Copy / Cut / Paste insert
+            - Ctrl+Shift+V :: Paste over
+            - Insert / Delete :: Insert a color above / Delete the selection
+            - Alt+Up / Alt+Down :: Move the selection
+            - F2 :: Rename the color
+            - F1 :: This help
+            """),
+    ];
+
+    public HelpWindow()
+    {
+        Paper.Use(this);
+        Title = "Help"; Width = 860; Height = 640; MinWidth = 620; MinHeight = 400; ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var nav = new ListBox { Width = 230, BorderThickness = new(0), Background = Paper.Side, Padding = new(6, 10, 6, 10) };
+        System.Windows.Automation.AutomationProperties.SetName(nav, "Help topics");
+        foreach (var t in Topics) nav.Items.Add(t.Title);
+        var page = new StackPanel { Margin = new(28, 22, 28, 28), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left };
+        var scroll = new ScrollViewer { Content = page, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        nav.SelectionChanged += (_, _) => { if (nav.SelectedIndex >= 0) { Show(page, Topics[nav.SelectedIndex]); scroll.ScrollToTop(); } };
+        var d = new DockPanel(); DockPanel.SetDock(nav, Dock.Left);
+        d.Children.Add(nav); d.Children.Add(scroll);
+        Content = d;
+        nav.SelectedIndex = 0;
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+    }
+
+    private static void Show(StackPanel page, (string Title, string Text) topic)
+    {
+        page.Children.Clear();
+        page.Children.Add(new TextBlock { Text = topic.Title, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, 12) });
+        foreach (var line in topic.Text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
+        {
+            bool bullet = line.StartsWith("- ");
+            var b = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 22, Margin = new(0, 0, 0, bullet ? 8 : 12) };
+            string text = bullet ? line[2..] : line;
+            int cut = bullet ? text.IndexOf(" :: ", StringComparison.Ordinal) : -1;
+            if (cut > 0) { b.Inlines.Add(new Run(text[..cut]) { FontWeight = FontWeights.SemiBold }); b.Inlines.Add("   " + text[(cut + 4)..]); }
+            else b.Inlines.Add(text);
+            page.Children.Add(b);
+        }
+    }
+}
