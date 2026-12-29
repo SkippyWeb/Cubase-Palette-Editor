@@ -28,9 +28,16 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 4. Click **Save**. The old files are backed up first.
 5. Start Cubase.
 
-**Positions matter:** a Cubase track remembers the position of its color in the list, not the color itself. If you insert, delete or move colors, existing tracks can get a different color.
+## Why tracks can change color
 
-The **Help** button in the app explains everything in more detail.
+Tracks in an existing project can change color in two situations:
+
+- **You change the order of a palette.** If you insert, delete or move colors, tracks that use the shifted colors can get a different color. The app warns you before this happens. The safest way to add new colors is at the end of the list.
+- **You switch to another palette in Cubase.** A track with the second color of the old palette does not simply get the second color of the new one. Cubase seems to look for the same color, or for a similar one if that color is missing. In tests with Cubase Pro 16 this sometimes went wrong, even when the same color was in both palettes: a blue track became purple, for example. Switching back does not always restore the old colors.
+
+The second situation happens inside Cubase, and this app cannot prevent it. The palettes themselves do not change. Save a copy of your project before you switch palettes, and check the track colors afterwards.
+
+
 
 ## Restore a backup
 
