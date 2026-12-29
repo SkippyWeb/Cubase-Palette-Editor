@@ -11,12 +11,14 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 ## What it does
 
 - Change colors by RGB, HSV or hex value, or with the mouse, and rename them
-- Add, insert, delete, move, copy and paste colors, also between palettes
+- Add, insert (above or below), delete, move, copy and paste colors, also between palettes
+- Paste only the color, without changing the name
 - Add several colors at once: identical, shades or a gradient
 - Insert dividers to separate sections, with your own text and color
 - Filter by name, and copy, move or delete everything the filter shows
 - Create, duplicate, rename and delete palettes, from scratch or from predefined ones
-- Choose which palette is active in Cubase 16, or go back to the 16 factory colors
+- Keep palettes in your own library, and move them between the library and Cubase 16
+- See at a glance which palette is active in Cubase 16, choose another one, or go back to the 16 factory colors
 - Get a warning before colors move to another position
 - Get an automatic backup of the old files with every save, in a folder of your choice
 
@@ -27,6 +29,8 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 3. Edit your palettes.
 4. Click **Save**. The old files are backed up first.
 5. Start Cubase.
+
+The [manual](docs/Cubase%20Palette%20Editor%20Manual.docx) describes every function. The [tutorial](docs/Cubase%20Palette%20Editor%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
 
 ## Why tracks can change color
 
@@ -83,7 +87,7 @@ Cubase is a trademark of Steinberg Media Technologies GmbH. This application is 
 | Version                                                      | Size   | Needs                                                        |
 | ------------------------------------------------------------ | ------ | ------------------------------------------------------------ |
 | **[Cubase Palette Editor with .NET](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.with.NET.exe)** (recommended) | 62 MB  | Nothing else                                                 |
-| [Cubase Palette Editor, small version](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.4 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| [Cubase Palette Editor, small version](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.5 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
 Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases).
 

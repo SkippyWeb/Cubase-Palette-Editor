@@ -126,6 +126,18 @@ public sealed class Workspace(string libraryPath)
         return next.Key;
     }
 
+    /// <summary>
+    /// Moves a palette from the library to the Cubase 16 color sets, or back. The active set and the set Cubase ships with have to stay in Cubase.
+    /// It gets a new key, so that saving sees that it left the place where it was. Returns the key.
+    /// </summary>
+    public Guid MovePalette(Guid key, string name)
+    {
+        if (Editor.Find(key) is not { } p || !(p.IsLibrary ? PresetsPath != null : p.CanDelete)) return key;
+        var moved = new Palette(Guid.NewGuid(), name, p.Colors, IsPreset: p.IsLibrary);
+        Editor.Apply(Editor.Palettes.Remove(p).Add(moved));
+        return moved.Key;
+    }
+
     /// <summary>Puts the 16 colors Cubase ships with back into a palette.</summary>
     public void FactoryReset(Guid key)
     {

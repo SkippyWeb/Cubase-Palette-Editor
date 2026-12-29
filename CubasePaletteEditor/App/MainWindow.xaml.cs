@@ -180,7 +180,7 @@ public partial class MainWindow : Window
                 if (moved > 0 || gone > 0) lines.Add($"•  {p.DisplayName}: {string.Join(", ", new[] { moved > 0 ? $"{moved} colors at another position" : null, gone > 0 ? $"{gone} removed or replaced" : null }.Where(x => x != null))}");
                 if (old.Colors.Count <= 128 && p.Colors.Count > 128 && _ws.PresetsPath == null) lines.Add($"•  {p.DisplayName}: {p.Colors.Count} colors. Cubase 15 and older normally have 128, so extra colors may not show there.");
             }
-            if (lines.Count > 0 && Ask.Show(this, "Tracks may change color", "Cubase tracks remember a position in the list, not the color itself. Compared with the saved file:\n\n" + string.Join("\n", lines), "Back up and save", "Cancel") < 0) return false;
+            if (lines.Count > 0 && Ask.Show(this, "Tracks may change color", "Tracks in existing projects can get a different color, because of these changes compared with the saved file:\n\n" + string.Join("\n", lines) + "\n\nCheck the track colors when you open an existing project.", "Back up and save", "Cancel") < 0) return false;
         }
         int at = Ed.Palettes.FindIndex(p => p.Key == _current);
         Workspace.SaveResult? r = null;
@@ -230,7 +230,14 @@ public partial class MainWindow : Window
         FileText.Text = _ws.DefaultsPath == null ? "No file open" : (Ed.IsDirty ? "Not saved  ·  " : "") + "Defaults.xml" + (_ws.PresetsPath != null ? " + RAMPresets.xml" : "") + "  ·  " + Path.GetDirectoryName(_ws.DefaultsPath);
         FileText.ToolTip = _ws.PresetsPath == null ? _ws.DefaultsPath : _ws.DefaultsPath + "\n" + _ws.PresetsPath;
         SaveBtn.IsEnabled = Ed.IsDirty; BackupBtn.IsEnabled = _ws.DefaultsPath != null; UndoBtn.IsEnabled = Ed.CanUndo; RedoBtn.IsEnabled = Ed.CanRedo;
-        PalTitle.Text = c?.DisplayName ?? "";
+        PalTitle.Text = c?.Name ?? ""; ActiveBadge.Visibility = c?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
+        ShelfBtn.Content = c?.IsLibrary == true ? "Move to Cubase track colors" : "Move to My library";
+        ShelfBtn.IsEnabled = c != null && (c.IsLibrary ? _ws.PresetsPath != null : c.CanDelete);
+        ShelfBtn.ToolTip = c == null ? null
+            : c.IsLibrary ? (_ws.PresetsPath != null ? "Move this palette from your library to the color sets of Cubase 16" : "Only Cubase 16 can hold more than one palette. Open the settings of Cubase 16 first.")
+            : c.CanDelete ? "Take this palette out of Cubase and keep it in your library"
+            : c.IsActive ? "This palette is active in Cubase. Set another palette as default first, or use Duplicate to put a copy in your library."
+            : "Cubase needs this palette. Use Duplicate to put a copy in your library.";
         ColorTools.IsEnabled = DupBtn.IsEnabled = c != null;
         RenBtn.IsEnabled = c?.CanRename == true; DelPalBtn.IsEnabled = c?.CanDelete == true;
         DefBtn.IsEnabled = c is { SetKey: null, Colors.Count: > 0 } && _ws.Default != null; ResetBtn.IsEnabled = c != null && _ws.FactoryColors.Count > 0 && !c.SameColors(_ws.FactoryColors);
@@ -322,7 +329,7 @@ public partial class MainWindow : Window
         foreach (UIElement u in new UIElement[] { _picker, RBox, GBox, BBox, HBox, SBox, VBox, HexBox }) u.IsEnabled = any;
         _picker.Opacity = any ? 1 : 0.25;
         NameBox.IsEnabled = sel.Count == 1; BlendBtn.IsEnabled = sel.Count >= 3;
-        foreach (var b in new[] { InsBtn, DelBtn, UpBtn, DownBtn, MoveBtn, CutBtn, CopyBtn, OverBtn, ToNewBtn }) b.IsEnabled = any;
+        foreach (var b in new[] { InsBtn, BelowBtn, DelBtn, UpBtn, DownBtn, MoveBtn, CutBtn, CopyBtn, OverBtn, ColorOnlyBtn, ToNewBtn }) b.IsEnabled = any;
         EditTitle.Text = sel.Count switch { 0 => "Select a color to edit it", 1 => $"Color {sel[0].Number}", _ => $"{sel.Count} colors selected. A new color applies to all of them." };
         if (!any)
         {
@@ -431,7 +438,7 @@ public partial class MainWindow : Window
         var box = Preview(shifts.Select(x => (x.Color, $"{x.Color.Name}:  {x.From + 1} → {x.To + 1}")).ToList());
         var skip = new CheckBox { Content = "Don't warn again until I restart the app", Margin = new Thickness(0, 14, 0, 0) };
         box.Children.Add(skip);
-        string text = $"{action} changes the position of {Count(shifts.Count, "existing color")}. Cubase tracks remember the position, so tracks that use these positions will change color.";
+        string text = $"{action} changes the position of {Count(shifts.Count, "existing color")}. Tracks in existing projects that use these colors can get a different color.";
         string[] buttons = atEnd != null ? ["Shift colors", "Add to end instead", "Cancel"] : ["Shift colors", "Cancel"];
         int a = Ask.Show(this, "Colors will shift position", text, box, buttons);
         if (a < 0) return null;
@@ -452,7 +459,7 @@ public partial class MainWindow : Window
             line.Children.Add(new TextBlock { Text = text, Margin = new Thickness(10, 0, 0, 0) });
             box.Children.Add(line);
         }
-        if (items.Count > 6) box.Children.Add(new TextBlock { Text = $"and {items.Count - 6} more", Foreground = Ui.Res("Dim"), Margin = new Thickness(0, 4, 0, 0) });
+        if (items.Count > 6) box.Children.Add(new TextBlock { Text = $"and {items.Count - 6} more", Foreground = Paper.Dim, Margin = new Thickness(0, 4, 0, 0) });
         return box;
     }
 
@@ -478,6 +485,8 @@ public partial class MainWindow : Window
 
     private void OnAdd(object s, RoutedEventArgs e) { if (Cur is { } p) Insert(p, p.Colors.Count, [Fresh(p)], "Adding"); }
     private void OnInsert(object s, RoutedEventArgs e) { if (Cur is { } p && SelectedRows() is [var r, ..]) Insert(p, r.Index, [Fresh(p)], "Inserting a color here"); }
+
+    private void OnInsertBelow(object s, RoutedEventArgs e) { if (Cur is { } p && SelectedRows() is [.., var r]) Insert(p, r.Index + 1, [Fresh(p)], "Inserting a color here"); }
 
     private bool Delete(string action)
     {
@@ -536,6 +545,15 @@ public partial class MainWindow : Window
         if (Cur is not { } p || SelectedRows() is not [var r, ..] || FromClipboard() is not { Count: > 0 } src) return;
         Ed.SetColors(p.Key, Ops.PasteOver(p.Colors, r.Index, src));
         Status.Text = $"Replaced {src.Count} {(src.Count == 1 ? "color" : "colors")} from position {r.Number}. Nothing shifted.";
+    }
+
+    private void OnPasteColor(object s, RoutedEventArgs e)
+    {
+        if (Cur is not { } p || SelectedRows() is not [var r, ..] sel || FromClipboard() is not { Count: > 0 } src) return;
+        int n = src.Count == 1 ? sel.Count : Math.Min(src.Count, p.Colors.Count - r.Index);
+        Ed.SetColors(p.Key, Ops.PasteColors(p.Colors, SelectedIds(), src));
+        Status.Text = $"Gave {Count(n, "row")} a copied color, from position {r.Number}. The names did not change."
+            + (n < src.Count ? $" {Count(src.Count - n, "copied color")} did not fit before the end of the palette." : "");
     }
 
     // ---------- palettes ----------
@@ -763,6 +781,8 @@ public partial class MainWindow : Window
             (ModifierKeys.Control, Key.X) when inList => () => OnCut(this, none),
             (ModifierKeys.Control, Key.V) when inList || Cur?.Colors.Count == 0 => () => OnPaste(this, none),
             (ModifierKeys.Control | ModifierKeys.Shift, Key.V) when inList => () => OnPasteOver(this, none),
+            (ModifierKeys.Control | ModifierKeys.Alt, Key.V) when inList => () => OnPasteColor(this, none),
+            (ModifierKeys.Shift, Key.Insert) when inList => () => OnInsertBelow(this, none),
             (ModifierKeys.None, Key.Delete) when inList => () => OnDelete(this, none),
             (ModifierKeys.None, Key.Insert) when inList => () => OnInsert(this, none),
             (ModifierKeys.None, Key.F2) when inList => () => { NameBox.Focus(); NameBox.SelectAll(); },

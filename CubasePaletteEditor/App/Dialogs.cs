@@ -13,6 +13,7 @@ public sealed class Ask : Window
 
     private Ask(Window owner, string title, string text, UIElement? extra, string[] buttons, int cancel, int def = 0)
     {
+        Paper.Use(this); // messages are light, like Help and About
         Owner = owner; Title = title; Width = 540; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
         _body.Children.Add(new TextBlock { Text = title, FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
@@ -181,7 +182,7 @@ public sealed class NewPaletteWindow : Window
             int have = w.Colors.Count, real = w.Colors.Count(c => !c.IsDivider);
             _info.Text += KeepNames
                 ? $" {Math.Min(Colors.Count, real)} of the {real} colors in \"{w.DisplayName}\" get a new color; names and positions stay."
-                : $" All {have} colors and names in \"{w.DisplayName}\" are replaced, so tracks that use them will look different.";
+                : $" All {have} colors and names in \"{w.DisplayName}\" are replaced, so tracks that use them can get a different color.";
         }
         string suggestion = s.Title == "From scratch" ? "New palette" : s.Title;
         if (_name.Text == _autoName)

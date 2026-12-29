@@ -79,6 +79,7 @@
       <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0" Padding="10,12">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Text="Palettes" Style="{StaticResource H}" Margin="6,0,0,4"/>
+          <Button x:Name="ShelfBtn" DockPanel.Dock="Bottom" Content="Move to My library" Click="OnMovePalette" HorizontalAlignment="Stretch" Margin="3" ToolTipService.ShowOnDisabled="True"/>
           <UniformGrid DockPanel.Dock="Bottom" Columns="2" Margin="0,8,0,0">
             <Button Content="New…" Click="OnNew" HorizontalAlignment="Stretch" Margin="3"/>
             <Button x:Name="DupBtn" Content="Duplicate…" Click="OnDuplicate" HorizontalAlignment="Stretch" Margin="3"/>
@@ -91,8 +92,10 @@
                    AllowDrop="True" DragOver="OnPalDragOver" Drop="OnPalDrop" AutomationProperties.Name="Palettes">
             <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" Foreground="{StaticResource Dim}" FontSize="12" Margin="6,12,0,4"/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle></ListBox.GroupStyle>
             <ListBox.ItemTemplate><DataTemplate>
-              <StackPanel Margin="3,2"><TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Sub}" Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap"/>
-              <Rectangle Height="9" RadiusX="2" RadiusY="2" Margin="0,4,0,0" Fill="{Binding Strip}"/></StackPanel>
+              <Border BorderBrush="{Binding Edge}" BorderThickness="4,0,0,0" CornerRadius="2" Padding="7,2,3,2"><StackPanel>
+                <Border Background="{StaticResource Live}" CornerRadius="4" Padding="7,1,7,2" Margin="0,0,0,4" HorizontalAlignment="Left" Visibility="{Binding Badge}"><TextBlock Text="★ ACTIVE IN CUBASE" Foreground="#0B2417" FontSize="11" FontWeight="Bold"/></Border>
+                <TextBlock Text="{Binding Title}" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Sub}" Foreground="{StaticResource Dim}" FontSize="11.5" TextWrapping="Wrap"/>
+                <Rectangle Height="9" RadiusX="2" RadiusY="2" Margin="0,4,0,0" Fill="{Binding Strip}"/></StackPanel></Border>
             </DataTemplate></ListBox.ItemTemplate>
           </ListBox>
         </DockPanel>
@@ -103,6 +106,7 @@
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
             <RadioButton x:Name="AsList" Content="List" IsChecked="True" Checked="OnView" MinWidth="0" Margin="0,0,12,0"/><RadioButton x:Name="AsGrid" Content="Grid" Checked="OnView" MinWidth="0" Margin="0,0,12,0"/><RadioButton x:Name="AsTwin" Content="Side by side" Checked="OnView" MinWidth="0" ToolTip="The same palette twice, each with its own scrolling, to drag colors over long distances"/>
           </StackPanel>
+          <Border x:Name="ActiveBadge" DockPanel.Dock="Right" Background="{StaticResource Live}" CornerRadius="4" Padding="9,3" Margin="12,0,16,0" VerticalAlignment="Center" Visibility="Collapsed" ToolTip="Cubase uses this palette"><TextBlock Text="★ ACTIVE IN CUBASE" Foreground="#0B2417" FontSize="12" FontWeight="Bold"/></Border>
           <TextBlock x:Name="PalTitle" Style="{StaticResource H}" FontSize="17" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <WrapPanel DockPanel.Dock="Top" Margin="4,0,8,2">
@@ -118,6 +122,7 @@
           <WrapPanel.Resources><Style TargetType="Button" BasedOn="{StaticResource Tool}"><Setter Property="Margin" Value="0,0,5,6"/><Setter Property="Padding" Value="9,6"/></Style></WrapPanel.Resources>
           <Button x:Name="AddBtn" Content="Add to end" Click="OnAdd" ToolTip="New color after the last one. Nothing shifts."/>
           <Button x:Name="InsBtn" Content="Insert above" Click="OnInsert" ToolTip="New color above the selection (Insert)"/>
+          <Button x:Name="BelowBtn" Content="Insert below" Click="OnInsertBelow" ToolTip="New color below the selection (Shift+Insert)"/>
           <Button x:Name="DivBtn" Content="Insert divider" Click="OnDivider" ToolTip="Row above the selection to separate sections. Its text and color are set in Options."/>
           <Button x:Name="SeriesBtn" Content="Add several…" Click="OnSeries" ToolTip="Add a number of colors at once: identical, shades or a gradient"/>
           <Button x:Name="DelBtn" Content="Delete" Click="OnDelete" ToolTip="Delete the selected colors (Del)"/>
@@ -128,6 +133,7 @@
           <Button x:Name="CopyBtn" Content="Copy" Click="OnCopy" ToolTip="Ctrl+C"/>
           <Button x:Name="PasteBtn" Content="Paste insert" Click="OnPaste" ToolTip="Insert the copied colors below the selection (Ctrl+V)"/>
           <Button x:Name="OverBtn" Content="Paste over" Click="OnPasteOver" ToolTip="Overwrite from the first selected color on. Nothing shifts. (Ctrl+Shift+V)"/>
+          <Button x:Name="ColorOnlyBtn" Content="Paste color only" Click="OnPasteColor" ToolTip="Give the selected colors the copied color and keep their names. Nothing shifts. (Ctrl+Alt+V)"/>
           <Button x:Name="ToNewBtn" Content="To new palette…" Click="OnToNewPalette" ToolTip="Copy or move the selected colors to a new palette"/>
         </WrapPanel>
         <Grid>

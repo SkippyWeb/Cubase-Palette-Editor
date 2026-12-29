@@ -21,6 +21,16 @@ for (int r = 0; r < 256; r += 5) for (int g = 0; g < 256; g += 5) for (int b = 0
 }
 Check(ColorMath.FromHsv(new(120, 1, 1)) == 0xFF00FF00, "hsv green");
 
+// paste color only
+{
+    var t = L(5); var one = new List<ColorEntry> { ColorEntry.New(0xFF112233, "X") }; var three = Enumerable.Range(1, 3).Select(i => ColorEntry.New(0xFF000000u + (uint)i, "Y" + i)).ToList();
+    var r1 = Ops.PasteColors(t, Ids(t, 1, 3), one);
+    Check(N(r1) == N(t) && r1[1].Argb == 0xFF112233 && r1[3].Argb == 0xFF112233 && r1[2].Argb == t[2].Argb, "one color goes to every selected row, names stay");
+    var r3 = Ops.PasteColors(t, Ids(t, 3), three);
+    Check(N(r3) == N(t) && r3.Count == 5 && r3[3].Argb == 0xFF000001 && r3[4].Argb == 0xFF000002 && Ops.Shifts(t, r3).Count == 0, "several colors stop at the end, names stay");
+    Check(ReferenceEquals(Ops.PasteColors(t, new HashSet<long>(), one), t), "nothing selected, nothing pasted");
+}
+
 // list operations
 var l = L(6);
 Check(N(Ops.Move(l, Ids(l, 1, 3), 6)) == "c0,c2,c4,c5,c1,c3", "move set to end");
@@ -187,6 +197,22 @@ foreach (var src in args)
             w2 = new Workspace(lib); w2.Open(w.DefaultsPath!);
             Check(w2.Default!.Name == cand.Name && w2.Editor.Palettes.Any(p => p.Name == oldDef.Name && p.SetKey == null) && w2.Editor.Palettes.Count(p => p.IsPreset) == e.Palettes.Count(p => p.IsPreset), "set as default");
             Check(!e.IsDirty, "clean after save");
+        }
+        // library -> Cubase -> library
+        {
+            w = Fresh(out dir); e = w.Editor;
+            string orig16 = Txt(dir, "Presets/RAMPresets.xml"), active = w.Default!.Name; int had = e.Palettes.Count(p => p.IsPreset);
+            e.Apply(e.Palettes.Add(new Palette(Guid.NewGuid(), "Traveller", L(7)))); w.Save();
+            Check(Txt(dir, "Presets/RAMPresets.xml") == orig16, "a library palette does not touch Cubase");
+            w.MovePalette(e.Palettes.Find(p => p.Name == "Traveller")!.Key, "Traveller"); Check(e.IsDirty && w.CubaseChanged, "moving to Cubase is a change"); w.Save();
+            w2 = new Workspace(lib); w2.Open(w.DefaultsPath!);
+            Check(w2.Editor.Palettes.Count(p => p.Name == "Traveller") == 1 && w2.Editor.Palettes.Find(p => p.Name == "Traveller") is { IsPreset: true, Colors.Count: 7 } && w2.Default!.Name == active, "moved to Cubase, gone from the library");
+            w2.MovePalette(w2.Editor.Palettes.Find(p => p.Name == "Traveller")!.Key, "Back"); Check(w2.CubaseChanged, "moving out of Cubase is a change"); w2.Save();
+            var w3 = new Workspace(lib); w3.Open(w.DefaultsPath!);
+            Check(w3.Editor.Palettes.Find(p => p.Name == "Back") is { IsLibrary: true, Colors.Count: 7 } && !w3.Editor.Palettes.Any(p => p.Name == "Traveller") && w3.Editor.Palettes.Count(p => p.IsPreset) == had && w3.Default!.Name == active, "moved back to the library, active palette unchanged");
+            Guid act = w3.Default!.Key; Check(w3.MovePalette(act, "x") == act && !w3.Editor.IsDirty, "the active palette stays in Cubase");
+            if (w3.Editor.Palettes.Find(p => p.IsBuiltIn) is { } builtIn) Check(w3.MovePalette(builtIn.Key, "x") == builtIn.Key && !w3.Editor.IsDirty, "Cubase's own palette stays in Cubase");
+            w3.Editor.Apply(w3.Editor.Palettes.RemoveAll(p => p.Name == "Back")); w3.Save();
         }
         // Event Colors and default set differ, then a set is made default
         w = Fresh(out dir); File.WriteAllText(w.DefaultsPath!, CubaseXml.WriteDefaults(orig, [new Palette(Guid.NewGuid(), "x", L(3), SetKey: "Event Colors")], null));

@@ -9,5 +9,6 @@
     <SolidColorBrush x:Key="Sel" Color="#3A4658"/>
     <SolidColorBrush x:Key="Hover" Color="#2C3037"/>
     <SolidColorBrush x:Key="Accent" Color="#6FA8EE"/>
+    <SolidColorBrush x:Key="Live" Color="#3FCB7E"/>
   </Application.Resources>
 </Application>

@@ -69,6 +69,16 @@ public static class Ops
         return b.ToImmutable();
     }
 
+    /// <summary>Gives existing colors a new color and leaves their names alone. One color goes to every chosen row; several go from the first chosen row on, up to the end of the list.</summary>
+    public static ImmutableList<ColorEntry> PasteColors(ImmutableList<ColorEntry> l, ISet<long> ids, IReadOnlyList<ColorEntry> src)
+    {
+        int at = l.FindIndex(c => ids.Contains(c.Id));
+        if (at < 0 || src.Count == 0) return l;
+        return src.Count == 1
+            ? l.Select(c => ids.Contains(c.Id) ? c with { Argb = src[0].Argb } : c).ToImmutableList()
+            : PasteOver(l, at, src.Take(l.Count - at).ToList(), false);
+    }
+
     /// <summary>Recolors a list but leaves names, positions and divider rows alone.</summary>
     public static ImmutableList<ColorEntry> Recolor(ImmutableList<ColorEntry> l, IReadOnlyList<uint> colors)
     {

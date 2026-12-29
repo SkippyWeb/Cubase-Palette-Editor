@@ -74,10 +74,13 @@ public sealed class PaletteRow(Palette p, bool changed, bool factory)
 {
     public Palette Palette => p;
     public string Title => p.Name;
-    public string Sub => (p.IsActive ? "★ Active in Cubase · " : "") + (p.IsBuiltIn ? $"Cubase's own set, {(factory ? "factory colors" : "edited")} · " : "") + $"{p.Colors.Count} color{(p.Colors.Count == 1 ? "" : "s")}{(changed ? " · changed" : "")}";
+    public Visibility Badge => p.IsActive ? Visibility.Visible : Visibility.Collapsed;
+    public Brush Edge => p.IsActive ? Ui.Res("Live") : Brushes.Transparent;
+    public FontWeight Weight => p.IsActive ? FontWeights.SemiBold : FontWeights.Normal;
+    public string Sub => (p.IsBuiltIn ? $"Cubase's own set, {(factory ? "factory colors" : "edited")} · " : "") + $"{p.Colors.Count} color{(p.Colors.Count == 1 ? "" : "s")}{(changed ? " · changed" : "")}";
     public string Group => p.IsLibrary ? "My library" : "Cubase track colors";
     public Brush Strip => Ui.Strip(p.Colors);
-    public override string ToString() => $"{Title}, {Sub}";
+    public override string ToString() => $"{Title}, {(p.IsActive ? "Active in Cubase, " : "")}{Sub}";
 }
 
 /// <summary>Line that shows where dragged colors will land.</summary>

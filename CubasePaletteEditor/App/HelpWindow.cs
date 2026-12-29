@@ -11,7 +11,7 @@ namespace PaletteEditor;
 /// <summary>Light pages for reading, while the rest of the app is dark.</summary>
 internal static class Paper
 {
-    public static readonly System.Windows.Media.Brush Back = Ui.Brush(0xFFFFFFFF), Side = Ui.Brush(0xFFF1F3F6), Ink = Ui.Brush(0xFF1F2328), Link = Ui.Brush(0xFF0B5CAD);
+    public static readonly System.Windows.Media.Brush Back = Ui.Brush(0xFFFFFFFF), Side = Ui.Brush(0xFFF1F3F6), Ink = Ui.Brush(0xFF1F2328), Link = Ui.Brush(0xFF0B5CAD), Dim = Ui.Brush(0xFF5B6470);
     public static void Use(Window w) { w.ThemeMode = ThemeMode.Light; w.Background = Back; w.Foreground = Ink; }
 }
 
@@ -30,7 +30,7 @@ public sealed class AboutWindow : Window
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         s.Children.Add(image);
         s.Children.Add(new TextBlock { Text = "Cubase Palette Editor (CPE)", FontSize = 20, FontWeight = FontWeights.SemiBold });
-        s.Children.Add(new TextBlock { Text = "Version 1.0, 28 December 26", Margin = new(0, 10, 0, 0) });
+        s.Children.Add(new TextBlock { Text = "Version 1.1, 29 December 26", Margin = new(0, 10, 0, 0) });
         s.Children.Add(new TextBlock { Text = "Made with C#, WPF and .NET 10", FontSize = 11.5, Foreground = Ui.Brush(0xFF5B6470), Margin = new(0, 2, 0, 0) });
         TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new(0, 14, 0, 0) };
         s.Children.Add(new TextBlock(Link("www.skippystudio.nl", "https://www.skippystudio.nl")) { Margin = new(0, 8, 0, 0) });
@@ -53,6 +53,9 @@ public sealed class AboutWindow : Window
             "If future updates of Cubase change the underlying data structure of Defaults.xml or RAMPresets.xml then this application may stop working.",
         })
             s.Children.Add(Para(text));
+        var thanks = Para("This application was inspired by the Cubendo Palette Editor (");
+        thanks.Inlines.Add(Link("PoundSound", "https://www.poundsound.uk/about/")); thanks.Inlines.Add(") from Marcus Dellicompagni.");
+        s.Children.Add(thanks);
         s.Children.Add(new Button { Content = "Close", IsCancel = true, IsDefault = true, MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Center, Margin = new(0, 22, 0, 0) });
         Content = new ScrollViewer { Content = s, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
@@ -67,12 +70,12 @@ public sealed class AboutWindow : Window
 
 public sealed class HelpWindow : Window
 {
-    // A line that starts with "- " is a bullet; text before " :: " is shown in bold.
+    // A line that starts with "- " is a bullet; text before " :: " is shown in bold. "# " starts a small heading.
     private static readonly (string Title, string Text)[] Topics =
     [
         ("What this app does", """
             Cubase gives tracks and events a color from a list of colors. This app edits that list: the colors, their names and their order.
-            Cubase keeps the list in a settings file called Defaults.xml. Cubase 16 can also hold several color sets, in a second file, Presets\RAMPresets.xml. The app opens both together, shows every color set and marks the one that is active in Cubase with a star.
+            Cubase keeps the list in a settings file called Defaults.xml. Cubase 16 can also hold several color sets, in a second file, Presets\RAMPresets.xml. The app opens both together, shows every color set and marks the one that is active in Cubase with a green label.
             Defaults.xml also contains small color lists for other parts of Cubase, such as the Score Editor. The app does not show those and leaves them unchanged.
             """),
         ("Getting started", """
@@ -81,11 +84,20 @@ public sealed class HelpWindow : Window
             - 3. Edit :: Pick a palette on the left, a color in the middle, and change it on the right.
             - 4. Save :: The old files are backed up first. Then start Cubase again.
             """),
-        ("Positions matter", """
-            A Cubase track remembers the position of its color in the list, not the color itself. If "VOCALS" moves from position 15 to 16, tracks that used position 15 get whatever color is there now.
-            The app therefore warns you before existing colors move. Colors that moved show "was 15" in orange until you save.
-            - Nothing shifts when you :: change a color or name, add to the end, or use Paste over.
+        ("Why tracks can change color", """
+            A project can contain tracks that already use colors from a palette. Those tracks can change color in two situations.
+            # You change the order of a palette
+            If you insert, delete or move colors, the colors below them get another position in the list. Tracks that use these colors can then get a different color. The app warns you before this happens. Colors that moved show "was 15" in orange until you save.
+            - Nothing shifts when you :: change a color or name, add to the end, or use Paste over or Paste color only.
             - Colors shift when you :: insert, delete, move, or cut colors that have others after them.
+            # You switch to another palette in Cubase
+            You might expect a track with the second color of the old palette to get the second color of the new one. Cubase does not work that way. It seems to look for the same color in the new palette, or for a similar one if that color is missing.
+            This does not always go well. In our tests with Cubase Pro 16, some tracks got a clearly different color, even though their own color was also in the new palette. For example, a blue track became purple. Switching back to the first palette does not always restore the old colors.
+            This happens inside Cubase, and this app cannot prevent it. Your palettes themselves do not change.
+            # What you can do
+            - Before you switch :: Save a copy of your project.
+            - In a new project :: Choose the palette before you start coloring the tracks.
+            - After you switched :: Check your track colors, and correct them by hand where needed.
             """),
         ("Editing colors", """
             Click a color. On the right you can drag in the color field and the hue bar, or type RGB, HSV or hex values. Changes show at once.
@@ -97,6 +109,7 @@ public sealed class HelpWindow : Window
         ("Adding colors", """
             - Add to end :: One new color after the last. Nothing shifts.
             - Insert above :: One new color above the selection.
+            - Insert below :: One new color below the selection.
             - Insert divider :: A row above the selection to separate sections. With nothing selected it goes to the end. Normally it is black with the name "---------------"; Options lets you choose another text and color.
             - Add several… :: Up to 256 colors at once: identical, shades from dark to light, or a gradient between two colors. You choose the name, numbering and place.
             """),
@@ -104,7 +117,8 @@ public sealed class HelpWindow : Window
             - Drag :: Drag one or more selected colors to another position. Hold Ctrl to copy instead of move.
             - To another palette :: Drag the colors onto a palette on the left. They are copied to its end.
             - Copy, Cut, Paste insert :: Paste insert puts the colors below the selection, in this or another palette.
-            - Paste over :: Replaces colors from the first selected one on, so nothing shifts.
+            - Paste over :: Replaces colors and their names from the first selected one on, so nothing shifts.
+            - Paste color only :: Changes the color and keeps the name. If you copied one color, every selected row gets it. If you copied several, they go from the first selected row on, up to the end of the palette. Nothing shifts.
             - Move to… :: Type the position number where the selection should start.
             - To new palette… :: Copies or moves the selected colors to a palette of their own.
             """),
@@ -121,11 +135,13 @@ public sealed class HelpWindow : Window
             """),
         ("Palettes", """
             - New… :: Start from scratch, from a predefined palette or from an existing one. You can also recolor an existing palette and keep its names, positions and dividers.
-            - Duplicate…, Rename…, Delete :: Work on the selected palette. The active palette (★) cannot be deleted.
-            - The palette named "Default" :: The color set that comes with Cubase 16. "Default" is only its name; it is active only if it has the star. The line below it says whether it still has the 16 factory colors or was edited. You can change its colors, but not rename or delete it.
-            - Set as Default :: Makes the selected palette the active one in Cubase. It gets the star.
+            - Duplicate…, Rename…, Delete :: Work on the selected palette. The active palette cannot be deleted.
+            - The palette named "Default" :: The color set that comes with Cubase 16. "Default" is only its name; it is active only if it has the green label. The line below it says whether it still has the 16 factory colors or was edited. You can change its colors, but not rename or delete it.
+            - Set as Default :: Makes the selected palette the active one in Cubase. It gets the green label ACTIVE IN CUBASE.
             - Factory reset :: Puts the 16 standard Cubase colors back into the selected palette. Its current colors and names are replaced, so duplicate the palette first if you want to keep them.
             - My library :: Palettes that exist only in this app, for example to copy colors from.
+            - Move to My library :: Takes the selected palette out of Cubase and keeps it in your library. This is not possible for the active palette and for the palette named "Default". Use Duplicate to put a copy of those in your library.
+            - Move to Cubase track colors :: Moves the selected palette from your library to Cubase 16, where you can then choose it. Older versions of Cubase hold only one palette.
             """),
         ("Saving and backups", """
             Every save to Cubase first copies the old files to a new folder, "Palette Backups", next to Defaults.xml. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is.
@@ -145,7 +161,9 @@ public sealed class HelpWindow : Window
             - Ctrl+A :: Select all colors in the list
             - Ctrl+C / Ctrl+X / Ctrl+V :: Copy / Cut / Paste insert
             - Ctrl+Shift+V :: Paste over
-            - Insert / Delete :: Insert a color above / Delete the selection
+            - Ctrl+Alt+V :: Paste color only
+            - Insert / Shift+Insert :: Insert a color above / below
+            - Delete :: Delete the selection
             - Alt+Up / Alt+Down :: Move the selection
             - F2 :: Rename the color
             - F1 :: This help
@@ -176,6 +194,7 @@ public sealed class HelpWindow : Window
         page.Children.Add(new TextBlock { Text = topic.Title, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, 12) });
         foreach (var line in topic.Text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
         {
+            if (line.StartsWith("# ")) { page.Children.Add(new TextBlock { Text = line[2..], FontSize = 15, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new(0, 8, 0, 6) }); continue; }
             bool bullet = line.StartsWith("- ");
             var b = new TextBlock { TextWrapping = TextWrapping.Wrap, LineHeight = 22, Margin = new(0, 0, 0, bullet ? 8 : 12) };
             string text = bullet ? line[2..] : line;
