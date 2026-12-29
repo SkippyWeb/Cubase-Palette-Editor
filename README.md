@@ -8,6 +8,8 @@
 
 The **Cubase Palette Editor (CPE)** is a small Windows app for managing the track colors of Steinberg Cubase. It opens the color palettes that Cubase stores in its settings files and shows them as a clear list or grid. You can use it to change, name, sort and copy colors, and to separate them into sections with dividers. It also lets you keep several palettes side by side and choose which one is active in Cubase 16. CPE can also make presets and a macro for Cubase that color your tracks by their name. This application was inspired by the [Cubendo Palette Editor](https://www.poundsound.uk/about/) from Marcus Dellicompagni.
 
+You can directly **download** the application (see bottom of this page). No installation needed. A [manual](manual/CPE%20Manual.docx) and [tutorial](manual/CPE%20Tutorial.docx) are available.
+
 ## What it does
 
 - Change colors by RGB, HSV or hex value, or with the mouse, and rename them
@@ -81,7 +83,7 @@ If future updates of Cubase change the underlying data structure of `Defaults.xm
 
 ## Build it yourself
 
-The app is made with C#, WPF and .NET 10. You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
+If you want to use the application right away, then download it below. If you want to make changes to the source code then you can re-build the application yourself. The app is made with C#, WPF and .NET 10. You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
 git clone https://github.com/SkippyWeb/Cubase-Palette-Editor.git
