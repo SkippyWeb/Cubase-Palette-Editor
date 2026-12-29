@@ -30,7 +30,7 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 4. Click **Save**. The old files are backed up first.
 5. Start Cubase.
 
-The [manual](manual/CPE%20Manual.docx) describes every function. The [tutorial](docs/CPE%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
+The [manual](manual/CPE%20Manual.docx) describes every function. The [tutorial](manual/CPE%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
 
 ## Why tracks can change color
 
