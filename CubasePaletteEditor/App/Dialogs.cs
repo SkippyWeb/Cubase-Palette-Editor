@@ -94,6 +94,7 @@ public sealed class NewPaletteWindow : Window
     public NewPaletteWindow(Window owner, IReadOnlyList<Palette> palettes, IReadOnlyList<ColorEntry> factory, bool hasPresets, Palette? current, bool duplicate)
     {
         _palettes = palettes;
+        Paper.Use(this);
         Owner = owner; Title = duplicate ? "Duplicate palette" : "New palette"; Width = 900; Height = 720; MinWidth = 820; MinHeight = 620;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
 
@@ -175,7 +176,7 @@ public sealed class NewPaletteWindow : Window
         int n = (int)((ComboBoxItem)_size.SelectedItem).Tag;
         if (n == 0) n = Math.Max(1, ReplaceWhat?.Colors.Count(c => !(replace && KeepNames && c.IsDivider)) ?? 64);
         Colors = s.Build(n);
-        _preview.Fill = Colors.Count == 0 ? Ui.Res("Line") : Ui.Strip(Colors, Colors.Count > 40 ? 16 : 8);
+        _preview.Fill = Colors.Count == 0 ? Paper.Line : Ui.Strip(Colors, Colors.Count > 40 ? 16 : 8);
         _info.Text = $"{s.Title}: {Colors.Count} colors.";
         if (replace && ReplaceWhat is { } w)
         {

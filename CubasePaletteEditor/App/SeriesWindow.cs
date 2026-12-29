@@ -28,6 +28,7 @@ public sealed class SeriesWindow : Window
 
     public SeriesWindow(Window owner, uint color, Row? selected)
     {
+        Paper.Use(this);
         Owner = owner; Title = "Add several colors"; Width = 800; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
         _from = color | 0xFF000000;
@@ -108,7 +109,7 @@ public sealed class SeriesWindow : Window
         _pickFrom.Content = _grad.IsChecked == true ? "Start color" : "Color";
         _swFrom.Background = Ui.Brush(_from); _swTo.Background = Ui.Brush(_to);
         _ok.IsEnabled = N > 0;
-        if (N == 0) { _preview.Fill = Ui.Res("Line"); _info.Text = "Enter a whole number from 1 to 256."; return; }
+        if (N == 0) { _preview.Fill = Paper.Line; _info.Text = "Enter a whole number from 1 to 256."; return; }
         var l = Build();
         _preview.Fill = Ui.Strip(l);
         _info.Text = l.Count == 1 ? l[0].Name : $"{l[0].Name}  to  {l[^1].Name}";
@@ -128,6 +129,7 @@ public sealed class ToPaletteWindow : Window
 
     public ToPaletteWindow(Window owner, IReadOnlyList<Palette> palettes, IReadOnlyList<ColorEntry> colors, string what, bool hasPresets)
     {
+        Paper.Use(this);
         Owner = owner; Title = "To new palette"; Width = 500; SizeToContent = SizeToContent.Height; ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
         var s = new StackPanel { Margin = new(24, 20, 24, 20) };
@@ -137,7 +139,7 @@ public sealed class ToPaletteWindow : Window
         Head("Copy or move?"); s.Children.Add(_copy); s.Children.Add(_move);
         Head("Name of the new palette"); s.Children.Add(_name);
         AutomationProperties.SetName(_name, "Palette name");
-        var note = new TextBlock { Foreground = Ui.Res("Warn"), Margin = new(0, 4, 0, 0) }; s.Children.Add(note);
+        var note = new TextBlock { Foreground = Paper.Warn, Margin = new(0, 4, 0, 0) }; s.Children.Add(note);
         Head("Where should it go?"); s.Children.Add(_cubase); s.Children.Add(_lib);
         _cubase.IsEnabled = hasPresets; (hasPresets ? _cubase : _lib).IsChecked = true;
         var ok = new Button { Content = "Create palette", IsDefault = true, MinWidth = 130 };

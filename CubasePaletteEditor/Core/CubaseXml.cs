@@ -122,7 +122,7 @@ public static class CubaseXml
     // ---------- writing ----------
 
     public static string Clean(string s) => new(s.Select(c => char.IsControl(c) || c is '\uFFFE' or '\uFFFF' ? ' ' : c).ToArray());
-    private static string Esc(string s) => Clean(s).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
+    internal static string Esc(string s) => Clean(s).Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
     private static string NewLine(string text) => text.Contains("\r\n") ? "\r\n" : "\n";
 
     private static string IndentOf(string text, int pos)

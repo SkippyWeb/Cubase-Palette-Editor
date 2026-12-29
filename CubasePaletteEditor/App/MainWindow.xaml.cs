@@ -19,7 +19,7 @@ namespace PaletteEditor;
 
 public partial class MainWindow : Window
 {
-    private static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Cubase Palette Editor");
+    private static readonly string Home = Path.Combine(Ui.Documents, "Cubase Palette Editor");
     private static readonly string LastFile = Path.Combine(Home, "last-file.txt");
     private static readonly string OptionsFile = Path.Combine(Home, "Options.json");
     private Options _options = new();
@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         PreviewMouseMove += OnListMove; PreviewMouseLeftButtonUp += OnListUp; // window-wide, so fast drags out of the list count too
         System.Windows.Automation.AutomationProperties.SetName(_picker, "Color field");
         Act = ListA;
+        InitRules();
         ListA.ItemsSource = ListB.ItemsSource = _rows;
         _picker.DragStarted += () => _stroke++;
         _picker.Picked += () => { _hsv = _picker.Value; SetColor(ColorMath.FromHsv(_hsv), "pick" + _stroke, null); };
@@ -204,11 +205,12 @@ public partial class MainWindow : Window
     private void OnBackups(object s, RoutedEventArgs e)
     {
         string? dir = _ws.BackupRoot;
+        if (!Directory.Exists(dir) && _ws.BackupLocation == null && _ws.DefaultsPath != null) dir = Path.Combine(Path.GetDirectoryName(_ws.DefaultsPath)!, Workspace.OldBackupName);
         if (Directory.Exists(dir)) Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true });
         else Status.Text = _ws.BackupLocation == null ? "No backups yet. One is made every time you save." : $"No backups in {dir} yet. Older ones may be next to Defaults.xml.";
     }
 
-    private void OnClosingWindow(object? s, CancelEventArgs e) { CommitFocus(); e.Cancel = !MayDiscard(); }
+    private void OnClosingWindow(object? s, CancelEventArgs e) { CommitFocus(); EndRename(); SaveRules(); e.Cancel = !MayDiscard(); }
     private void OnDismiss(object s, RoutedEventArgs e) => Notice.Visibility = Visibility.Collapsed;
     private void CommitFocus() => Ed.EndMerge();
 
@@ -231,7 +233,7 @@ public partial class MainWindow : Window
         FileText.ToolTip = _ws.PresetsPath == null ? _ws.DefaultsPath : _ws.DefaultsPath + "\n" + _ws.PresetsPath;
         SaveBtn.IsEnabled = Ed.IsDirty; BackupBtn.IsEnabled = _ws.DefaultsPath != null; UndoBtn.IsEnabled = Ed.CanUndo; RedoBtn.IsEnabled = Ed.CanRedo;
         PalTitle.Text = c?.Name ?? ""; ActiveBadge.Visibility = c?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
-        ShelfBtn.Content = c?.IsLibrary == true ? "Move to Cubase track colors" : "Move to My library";
+        ShelfBtn.Content = c?.IsLibrary == true ? "Move to Cubase" : "Move to My library";
         ShelfBtn.IsEnabled = c != null && (c.IsLibrary ? _ws.PresetsPath != null : c.CanDelete);
         ShelfBtn.ToolTip = c == null ? null
             : c.IsLibrary ? (_ws.PresetsPath != null ? "Move this palette from your library to the color sets of Cubase 16" : "Only Cubase 16 can hold more than one palette. Open the settings of Cubase 16 first.")
@@ -258,19 +260,19 @@ public partial class MainWindow : Window
         var now = c?.Colors ?? [];
         int? Was(ColorEntry e) => saved.TryGetValue(e.Id, out int i) ? i : null;
         var sel = SelectedIds();
-        // A color being renamed stays visible until you leave the name box, even if it no longer matches.
-        var show = Enumerable.Range(0, now.Count).Where(i => Matches(now[i]) || NameBox.IsKeyboardFocused && sel.Contains(now[i].Id)).ToList();
-        FilterCount.Text = Filter == "" ? "" : $"{show.Count} of {now.Count}";
-        FilterClear.Visibility = FilterDelete.Visibility = FilterCopy.Visibility = FilterToNew.Visibility = Filter == "" ? Visibility.Collapsed : Visibility.Visible;
+        // A color being renamed stays visible until you leave the name box, even if it no longer matches. The same goes for a color whose preset is ticked on or off, until you select another one.
+        var show = Enumerable.Range(0, now.Count).Where(i => Matches(now[i]) || (NameBox.IsKeyboardFocused || now[i].Id == _ruleChanged) && sel.Contains(now[i].Id)).ToList();
+        FilterCount.Text = !Filtering ? "" : $"{show.Count} of {now.Count}";
+        FilterClear.Visibility = FilterDelete.Visibility = FilterCopy.Visibility = FilterToNew.Visibility = !Filtering ? Visibility.Collapsed : Visibility.Visible;
         FilterDelete.IsEnabled = FilterCopy.IsEnabled = FilterToNew.IsEnabled = show.Count > 0;
         if (_rows.Count == show.Count && _rows.Zip(show).All(p => p.First.Color.Id == now[p.Second].Id))
         {
-            for (int i = 0; i < show.Count; i++) _rows[i].Update(now[show[i]], show[i], Was(now[show[i]]));
+            for (int i = 0; i < show.Count; i++) _rows[i].Update(now[show[i]], show[i], Was(now[show[i]]), Ple(now[show[i]]));
             return;
         }
         var scroll = new[] { ListA, ListB }.Select(l => Ui.Down<ScrollViewer>(l)).Where(v => v != null).Select(v => (View: v!, Y: v!.VerticalOffset)).ToList();
         _rows.Clear();
-        foreach (int i in show) _rows.Add(new Row(now[i], i, Was(now[i])));
+        foreach (int i in show) _rows.Add(new Row(now[i], i, Was(now[i]), Ple(now[i])));
         Select(sel);
         ListA.UpdateLayout(); ListB.UpdateLayout();
         foreach (var (v, y) in scroll) v.ScrollToVerticalOffset(y);
@@ -279,6 +281,7 @@ public partial class MainWindow : Window
     private void ShowEmpty(Palette? c)
     {
         Empty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ListHead.Visibility = _rows.Count > 0 && AsList.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (Empty.Visibility != Visibility.Visible) return;
         EmptyButtons.Children.Clear();
         void B(string t, RoutedEventHandler h) { var b = new Button { Content = t, Margin = new Thickness(0, 0, 0, 8), MinWidth = 220 }; b.Click += h; EmptyButtons.Children.Add(b); }
@@ -292,7 +295,7 @@ public partial class MainWindow : Window
         else if (c.Colors.Count > 0)
         {
             EmptyTitle.Text = "No matching colors";
-            EmptyText.Text = $"No color in this palette has \"{Filter}\" in its name.";
+            EmptyText.Text = $"No color in this palette {FilterText}.";
             B("Clear the filter", OnFilterClear);
         }
         else
@@ -335,7 +338,7 @@ public partial class MainWindow : Window
         {
             foreach (var b in new[] { RBox, GBox, BBox, HBox, SBox, VBox, HexBox, NameBox }) b.Text = "";
             OldSwatch.Background = NewSwatch.Background = Ui.Res("Line"); OldText.Text = NewText.Text = "";
-            _busy = was; return;
+            _busy = was; ShowRule(); return;
         }
         uint c = sel[0].Color.Argb;
         if ((ColorMath.FromHsv(_hsv) & 0xFFFFFF) != (c & 0xFFFFFF))
@@ -354,6 +357,7 @@ public partial class MainWindow : Window
         OldText.Text = old == null ? "new color" : "saved"; NewText.Text = "now";
         OldText.Foreground = ColorMath.IsLight(old ?? c) ? Brushes.Black : Brushes.White; NewText.Foreground = ColorMath.IsLight(c) ? Brushes.Black : Brushes.White;
         _busy = was;
+        ShowRule();
     }
 
     // ---------- editing a color ----------
@@ -469,7 +473,7 @@ public partial class MainWindow : Window
         Ed.SetColors(p.Key, result);
         if (select == null || p.Key != _current) return true;
         // Never leave someone looking for a color that the filter hides.
-        if (result.Any(c => select.Contains(c.Id) && !Matches(c))) FilterBox.Text = "";
+        if (result.Any(c => select.Contains(c.Id) && !Matches(c))) ClearFilter();
         if (into != null) Activate(into);
         Select(select, true);
         return true;
@@ -734,6 +738,7 @@ public partial class MainWindow : Window
         if (_busy) return;
         if (((ColorList)s).SelectedItems.Count > 0) Activate((ColorList)s);
         Ed.EndMerge(); ShowEditor();
+        if (_ruleChanged is { } id && !SelectedIds().Contains(id)) { _ruleChanged = null; if (RuleFilter) Dispatcher.BeginInvoke(RulesChanged); }
     }
 
     /// <summary>Makes a list the one the buttons and the editor work on. Only one list has a selection at a time.</summary>
@@ -757,6 +762,7 @@ public partial class MainWindow : Window
         ListA.ItemsPanel = (ItemsPanelTemplate)Resources[g ? "GridPanel" : "ListPanel"];
         TwinCol.Width = new GridLength(twin ? 1 : 0, twin ? GridUnitType.Star : GridUnitType.Pixel);
         ListB.Visibility = twin ? Visibility.Visible : Visibility.Collapsed;
+        ShowEmpty(Cur);
         Select(ids);
         if (ListA.SelectedItem != null) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ListA.ScrollIntoView(ListA.SelectedItem));
     }

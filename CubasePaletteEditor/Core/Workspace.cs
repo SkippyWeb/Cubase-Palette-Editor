@@ -21,11 +21,13 @@ public sealed class Workspace(string libraryPath)
     public Editor Editor { get; } = new();
     /// <summary>The user's own backup location, or null for the folder next to Defaults.xml.</summary>
     public string? BackupLocation { get; set; }
-    public string? DefaultBackupRoot => DefaultsPath == null ? null : Path.Combine(Path.GetDirectoryName(DefaultsPath)!, "Palette Backups");
+    public string? DefaultBackupRoot => DefaultsPath == null ? null : Path.Combine(Path.GetDirectoryName(DefaultsPath)!, BackupName);
+    /// <summary>Both kinds of backup go in one folder, each in its own part. Up to version 1.1 there was only "Palette Backups".</summary>
+    public const string BackupName = "CPE Backups", PaletteBackups = "Palettes", KeyBackups = "Key Commands", OldBackupName = "Palette Backups";
     /// <summary>Where the backups of the opened files go. An own location can serve several Cubase versions, so each gets a folder there.</summary>
     public string? BackupRoot => DefaultsPath == null ? null
         : BackupLocation == null ? DefaultBackupRoot
-        : Path.Combine(BackupLocation, Path.GetFileName(Path.GetDirectoryName(DefaultsPath)) is { Length: > 0 } n ? n : "Palette Backups");
+        : Path.Combine(BackupLocation, Path.GetFileName(Path.GetDirectoryName(DefaultsPath)) is { Length: > 0 } n ? n : BackupName);
 
     private static (string Text, bool Bom) Read(string path)
     {
@@ -186,7 +188,7 @@ public sealed class Workspace(string libraryPath)
             if (d != dt) jobs.Insert(0, (DefaultsPath, d, dbom));
         }
 
-        string? backup = jobs.Count > 0 ? WriteWithBackup(jobs, now ?? DateTime.Now) : null;
+        string? backup = jobs.Count > 0 ? WriteWithBackup(PaletteBackups, jobs, now ?? DateTime.Now) : null;
         SaveLibrary();
 
         // A new or renamed set is from now on known by its name in the file.
@@ -207,9 +209,9 @@ public sealed class Workspace(string libraryPath)
         return at < 0 ? 0 : at;
     }
 
-    private string WriteWithBackup(List<(string Path, string Text, bool Bom)> jobs, DateTime now)
+    private string WriteWithBackup(string kind, List<(string Path, string Text, bool Bom)> jobs, DateTime now)
     {
-        string root = BackupRoot!, dir = Path.Combine(root, now.ToString("yyyy-MM-dd_HHmmss"));
+        string root = Path.Combine(BackupRoot!, kind), dir = Path.Combine(root, now.ToString("yyyy-MM-dd_HHmmss"));
         for (int i = 2; Directory.Exists(dir); i++) dir = Path.Combine(root, $"{now:yyyy-MM-dd_HHmmss}_{i}");
         try { Directory.CreateDirectory(dir); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new IOException($"The backup folder cannot be used, so nothing was saved:\n{root}\n\nCheck that the drive is connected, or choose another backup location in Options.", x); }
@@ -238,6 +240,23 @@ public sealed class Workspace(string libraryPath)
             throw;
         }
         return dir;
+    }
+
+    // ---------- the macro ----------
+
+    /// <summary>The key commands of the opened Cubase version, or null when they are not next to Defaults.xml.</summary>
+    public string? KeyCommandsPath => DefaultsPath != null && Path.Combine(Path.GetDirectoryName(DefaultsPath)!, Macros.FileName) is var f && File.Exists(f) ? f : null;
+
+    public bool MacroChanges(string name, IReadOnlyList<string> presets) => KeyCommandsPath is { } f && Read(f).Item1 is var t && Macros.Write(t, name, presets) != t;
+    /// <summary>All macros in Cubase, also those of the user.</summary>
+    public List<(string Name, List<string> Steps)> ReadMacros() => KeyCommandsPath is { } f ? Macros.Read(Read(f).Item1) : [];
+
+    /// <summary>Backs up Key Commands.xml and puts the macro in it. Returns the backup folder, or null when nothing had to change.</summary>
+    public string? SaveMacro(string name, IReadOnlyList<string> presets, DateTime? now = null)
+    {
+        var (t, bom) = Read(KeyCommandsPath!);
+        string n = Macros.Write(t, name, presets);
+        return n == t ? null : WriteWithBackup(KeyBackups, [(KeyCommandsPath!, n, bom)], now ?? DateTime.Now);
     }
 
     // ---------- library ----------

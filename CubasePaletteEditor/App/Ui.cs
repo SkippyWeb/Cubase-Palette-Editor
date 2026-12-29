@@ -9,6 +9,8 @@ namespace PaletteEditor;
 
 public static class Ui
 {
+    /// <summary>The Documents folder. CPE_DOCUMENTS puts another folder in its place, so tests stay away from the real files.</summary>
+    public static readonly string Documents = Environment.GetEnvironmentVariable("CPE_DOCUMENTS") is { Length: > 0 } d ? d : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     public static Color Media(uint c) => Color.FromRgb(ColorMath.R(c), ColorMath.G(c), ColorMath.B(c));
     public static Brush Brush(uint c) { var b = new SolidColorBrush(Media(c)); b.Freeze(); return b; }
     public static Brush Res(string key) => (Brush)Application.Current.Resources[key];
@@ -43,11 +45,12 @@ public static class Ui
 }
 
 /// <summary>A row in the color list.</summary>
-public sealed class Row(ColorEntry c, int index, int? savedIndex) : INotifyPropertyChanged
+public sealed class Row(ColorEntry c, int index, int? savedIndex, (bool Preset, bool Macro) ple) : INotifyPropertyChanged
 {
     public ColorEntry Color { get; private set; } = c;
     public int Index { get; private set; } = index;
     private int? _saved = savedIndex;
+    private (bool Preset, bool Macro) _ple = ple;
     public event PropertyChangedEventHandler? PropertyChanged;
 
     public int Number => Index + 1;
@@ -57,16 +60,19 @@ public sealed class Row(ColorEntry c, int index, int? savedIndex) : INotifyPrope
     public Brush Fill => Ui.Brush(Color.Argb);
     public Brush OnFill => ColorMath.IsLight(Color.Argb) ? Brushes.Black : Brushes.White;
     public string Moved => _saved is { } s && s != Index ? $"was {s + 1}" : "";
+    public string InPle => _ple.Preset ? "✓" : "";
+    public string InMacro => _ple.Macro ? "✓" : "";
+    private string PleText => _ple.Preset ? _ple.Macro ? "PLE preset, in the macro" : "PLE preset, not in the macro" : "";
     public string MovedArrow => Moved == "" ? "" : "⇅";
-    public string Tip => $"{Number}. {Name}\n{Hex}   RGB {RgbText}{(Moved == "" ? "" : $"\nPosition {_saved + 1} in the saved file")}";
+    public string Tip => $"{Number}. {Name}\n{Hex}   RGB {RgbText}{(Moved == "" ? "" : $"\nPosition {_saved + 1} in the saved file")}{(PleText == "" ? "" : "\n" + PleText)}";
 
-    public void Update(ColorEntry c, int index, int? saved)
+    public void Update(ColorEntry c, int index, int? saved, (bool Preset, bool Macro) ple)
     {
-        if (ReferenceEquals(c, Color) && index == Index && saved == _saved) return;
-        Color = c; Index = index; _saved = saved;
+        if (ReferenceEquals(c, Color) && index == Index && saved == _saved && ple == _ple) return;
+        Color = c; Index = index; _saved = saved; _ple = ple;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
     }
-    public override string ToString() => $"{Number}. {Name} {Hex}";
+    public override string ToString() => $"{Number}. {Name} {Hex}{(PleText == "" ? "" : ", " + PleText)}";
 }
 
 /// <summary>An entry in the palette list on the left.</summary>
@@ -78,7 +84,7 @@ public sealed class PaletteRow(Palette p, bool changed, bool factory)
     public Brush Edge => p.IsActive ? Ui.Res("Live") : Brushes.Transparent;
     public FontWeight Weight => p.IsActive ? FontWeights.SemiBold : FontWeights.Normal;
     public string Sub => (p.IsBuiltIn ? $"Cubase's own set, {(factory ? "factory colors" : "edited")} · " : "") + $"{p.Colors.Count} color{(p.Colors.Count == 1 ? "" : "s")}{(changed ? " · changed" : "")}";
-    public string Group => p.IsLibrary ? "My library" : "Cubase track colors";
+    public string Group => p.IsLibrary ? "My library" : "Available in Cubase";
     public Brush Strip => Ui.Strip(p.Colors);
     public override string ToString() => $"{Title}, {(p.IsActive ? "Active in Cubase, " : "")}{Sub}";
 }

@@ -11,8 +11,17 @@ namespace PaletteEditor;
 /// <summary>Light pages for reading, while the rest of the app is dark.</summary>
 internal static class Paper
 {
-    public static readonly System.Windows.Media.Brush Back = Ui.Brush(0xFFFFFFFF), Side = Ui.Brush(0xFFF1F3F6), Ink = Ui.Brush(0xFF1F2328), Link = Ui.Brush(0xFF0B5CAD), Dim = Ui.Brush(0xFF5B6470);
+    public static readonly System.Windows.Media.Brush Back = Ui.Brush(0xFFFFFFFF), Side = Ui.Brush(0xFFF1F3F6), Ink = Ui.Brush(0xFF1F2328), Link = Ui.Brush(0xFF0B5CAD), Dim = Ui.Brush(0xFF5B6470), Line = Ui.Brush(0xFFD0D5DC), Warn = Ui.Brush(0xFF9A4B00);
     public static void Use(Window w) { w.ThemeMode = ThemeMode.Light; w.Background = Back; w.Foreground = Ink; }
+
+    public static Image Icon()
+    {
+        // The largest picture in the icon, so it stays sharp on every screen.
+        var icon = BitmapDecoder.Create(new Uri("pack://application:,,,/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.MaxBy(x => x.PixelWidth);
+        var image = new Image { Source = icon, Width = 80, Height = 80, Margin = new(0, 0, 0, 12) };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
+    }
 }
 
 public sealed class AboutWindow : Window
@@ -24,13 +33,9 @@ public sealed class AboutWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var s = new StackPanel { Margin = new(28, 24, 28, 22) };
         TextBlock.SetTextAlignment(s, TextAlignment.Center);
-        // The largest picture in the icon, so it stays sharp on every screen.
-        var icon = BitmapDecoder.Create(new Uri("pack://application:,,,/app.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.MaxBy(x => x.PixelWidth);
-        var image = new Image { Source = icon, Width = 80, Height = 80, Margin = new(0, 0, 0, 12) };
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        s.Children.Add(image);
+        s.Children.Add(Paper.Icon());
         s.Children.Add(new TextBlock { Text = "Cubase Palette Editor (CPE)", FontSize = 20, FontWeight = FontWeights.SemiBold });
-        s.Children.Add(new TextBlock { Text = "Version 1.1, 29 December 26", Margin = new(0, 10, 0, 0) });
+        s.Children.Add(new TextBlock { Text = "Version 1.2, 29 December 26", Margin = new(0, 10, 0, 0) });
         s.Children.Add(new TextBlock { Text = "Made with C#, WPF and .NET 10", FontSize = 11.5, Foreground = Ui.Brush(0xFF5B6470), Margin = new(0, 2, 0, 0) });
         TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new(0, 14, 0, 0) };
         s.Children.Add(new TextBlock(Link("www.skippystudio.nl", "https://www.skippystudio.nl")) { Margin = new(0, 8, 0, 0) });
@@ -94,10 +99,15 @@ public sealed class HelpWindow : Window
             You might expect a track with the second color of the old palette to get the second color of the new one. Cubase does not work that way. It seems to look for the same color in the new palette, or for a similar one if that color is missing.
             This does not always go well. In our tests with Cubase Pro 16, some tracks got a clearly different color, even though their own color was also in the new palette. For example, a blue track became purple. Switching back to the first palette does not always restore the old colors.
             This happens inside Cubase, and this app cannot prevent it. Your palettes themselves do not change.
+            # Restore the colors with PLE presets
+            This is why the app can make PLE presets and a macro. After you switch to another palette, run the macro in Cubase: it colors your tracks again in one go. This works because a preset looks up its color by name, not by its position or its color value.
+            - What you need :: The new palette must have colors with exactly the same names. A track gets its color back if its name contains one of the keywords of a preset in the macro. Other tracks do not change.
+            - If the color itself differs :: A track gets the color that has that name in the new palette. For example, LEAD VOCAL can be yellow in one palette and blue in another.
+            The page PLE presets explains how to make them.
             # What you can do
             - Before you switch :: Save a copy of your project.
             - In a new project :: Choose the palette before you start coloring the tracks.
-            - After you switched :: Check your track colors, and correct them by hand where needed.
+            - After you switched :: Run your macro, and then check your track colors. Correct other tracks by hand.
             """),
         ("Editing colors", """
             Click a color. On the right you can drag in the color field and the hue bar, or type RGB, HSV or hex values. Changes show at once.
@@ -129,6 +139,9 @@ public sealed class HelpWindow : Window
             """),
         ("Filter", """
             Type part of a name in Filter, for example VOC, to see only colors with that text in their name. Capitals do not matter. Position numbers stay the real ones. Press Esc or Clear to see everything again.
+            - PLE preset: all, yes or no :: Shows all colors, only colors that create a PLE preset, or only colors that do not.
+            - In macro: all, yes or no :: The same for presets that are in the macro. You can combine both with a name. For example, PLE preset: yes and In macro: no shows the presets that the macro leaves out.
+            Section dividers cannot have a preset, so they are hidden while one of these two is on yes or no. In the view List, the columns PLE and Macro show a green tick for the same two properties.
             - Copy filtered :: Copies every color the filter shows. Use Paste insert or Paste over in this or another palette.
             - To new palette…, next to the filter :: Copies or moves every color the filter shows to a palette of their own.
             - Delete filtered… :: Deletes every color the filter shows, after asking. For example, filter on "Color" to remove colors you never named. Check the list first: a name such as "Color FX" matches too.
@@ -141,18 +154,40 @@ public sealed class HelpWindow : Window
             - Factory reset :: Puts the 16 standard Cubase colors back into the selected palette. Its current colors and names are replaced, so duplicate the palette first if you want to keep them.
             - My library :: Palettes that exist only in this app, for example to copy colors from.
             - Move to My library :: Takes the selected palette out of Cubase and keeps it in your library. This is not possible for the active palette and for the palette named "Default". Use Duplicate to put a copy of those in your library.
-            - Move to Cubase track colors :: Moves the selected palette from your library to Cubase 16, where you can then choose it. Older versions of Cubase hold only one palette.
+            - Move to Cubase :: Moves the selected palette from your library to Cubase 16, where you can then choose it. Older versions of Cubase hold only one palette.
+            """),
+        ("PLE presets", """
+            Cubase can color tracks by their name, with presets for its Project Logical Editor (PLE). This app can make those presets for you. A preset looks up its color by name, so it also works after you switch to another palette that has a color with exactly the same name.
+            # Choose the colors
+            Select a color and look at the bottom of the panel on the right.
+            - Create a PLE preset for this color :: Turns the preset on.
+            - Track name contains :: One or more keywords with commas between them, for example Bass, Sub 1, Bass Guitar. A track gets the color if its name contains one of them. The app starts with the name of the color, but a shorter word often works better.
+            - Apply to these tracks :: One or more track types. They are the types of the list Media Type in the Project Logical Editor, plus Folder. That list has no separate type for instrument tracks: Cubase counts them as MIDI, so they share one tick box. In Options you choose which types are ticked at first.
+            - Include this preset in the macro :: The macro runs all these presets with one command.
+            The keywords are saved at once, separately from your palettes. They belong to the name of the color, so they count for every palette that has a color with that name. If you rename a color, the new name gets the same keywords.
+            # Make the presets and the macro
+            Click PLE at the top. You see all colors with a preset, and you can change everything here too. Type a track name to see which color it would get. Choose a name for the macro, or leave the name empty if you do not want one. Then click Create presets and macro.
+            - Where they go :: Documents\Steinberg\Cubase\User Presets\Project Logical Editor\CPE. Your own presets in other folders are never changed.
+            - If you turn a color off :: Create presets also removes the preset that was made for it. A preset that another macro still uses is kept.
+            - If you change such a preset in Cubase :: Create presets replaces it again. Save it under another name to keep it.
+            - The macro :: This app puts it in Key Commands.xml, next to Defaults.xml, after making a backup of that file. Cubase must be closed for this. With a new name, a macro is added and your older macros stay. With the name of a macro that this app made before, that macro is updated and keeps its key command. The PLE window tells you which of the two will happen. To remove a macro you no longer need, use the Key Commands window in Cubase.
+            - Several macros :: Older macros keep their list of presets, but they run those presets as they are now. If you change the keywords or track types of a color, that counts for every macro with that preset.
+            # Use them in Cubase
+            Start Cubase, or restart it if it was running. The macro is in Edit > Macros. In the Key Commands window you can give it a key command. The separate presets are in Project > Project Logical Editor, in the folder CPE.
+            If a track matches two presets, the one that runs last decides the color. When one keyword is part of another, such as Bass and Bass Guitar, the macro runs the longer one later. The PLE window shows such cases, and tells you when you have to choose other keywords.
             """),
         ("Saving and backups", """
-            Every save to Cubase first copies the old files to a new folder, "Palette Backups", next to Defaults.xml. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is.
-            To go back: close Cubase, click Backups and open the folder you want. Copy its Defaults.xml to the Cubase settings folder, and its RAMPresets.xml, if there is one, to the Presets folder inside it.
+            Every save to Cubase first copies the old files to a new folder in "CPE Backups", next to Defaults.xml. The subfolder Palettes holds Defaults.xml and RAMPresets.xml. The subfolder Key Commands holds Key Commands.xml, which is copied before a macro is added or changed. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is. Backups from version 1.1 and earlier are in the folder "Palette Backups" and stay there.
+            To go back: close Cubase, click Backups, open Palettes and then the folder you want. Copy its Defaults.xml to the Cubase settings folder, and its RAMPresets.xml, if there is one, to the Presets folder inside it. To go back to earlier macros and key commands, open Key Commands instead and copy the file Key Commands.xml to the Cubase settings folder.
             If Cubase changes the palettes in its files while this app is open, the app shows the new situation as soon as you return to it. Unsaved changes are kept.
             Undo works until you save. After saving, use the backups.
             """),
         ("Options", """
-            Click the cog-wheel at the top.
-            - Backup folder :: Shows where backups go. Normally that is the folder "Palette Backups" next to Defaults.xml. Click Browse to choose another folder, for example on another drive; each Cubase version then gets its own subfolder there. Use default folder brings the normal folder back. Existing backups stay where they are. If the folder cannot be reached, the app does not save and tells you.
+            Click the cog-wheel at the top. Nothing changes until you click Save options.
+            - Backups :: Shows where backups go. Normally that is the folder "CPE Backups" next to Defaults.xml. Click Browse to choose another folder, for example on another drive; each Cubase version then gets its own subfolder there. Use default folder brings the normal folder back. Existing backups stay where they are. If the folder cannot be reached, the app does not save and tells you.
             - Section dividers :: The text and color that Insert divider uses. Dividers already in your palettes do not change.
+            - PLE presets, track types ticked at first :: The types for a color that has no preset settings yet. Colors that already have settings do not change.
+            - PLE presets, reset all colors :: Four buttons that change all colors at once, in all palettes: turn off all PLE presets, take all presets out of the macro, put all presets in the macro, or give every color the track types that are ticked above. This changes the settings in this app. To change the presets in Cubase as well, click PLE and create them again.
             """),
         ("Keyboard shortcuts", """
             - Ctrl+O / Ctrl+S :: Open / Save
@@ -191,6 +226,7 @@ public sealed class HelpWindow : Window
     private static void Show(StackPanel page, (string Title, string Text) topic)
     {
         page.Children.Clear();
+        if (topic == Topics[0]) { var icon = Paper.Icon(); icon.HorizontalAlignment = HorizontalAlignment.Left; page.Children.Add(icon); }
         page.Children.Add(new TextBlock { Text = topic.Title, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new(0, 0, 0, 12) });
         foreach (var line in topic.Text.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0))
         {

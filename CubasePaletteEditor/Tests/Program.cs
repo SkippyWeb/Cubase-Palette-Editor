@@ -31,6 +31,126 @@ Check(ColorMath.FromHsv(new(120, 1, 1)) == 0xFF00FF00, "hsv green");
     Check(ReferenceEquals(Ops.PasteColors(t, new HashSet<long>(), one), t), "nothing selected, nothing pasted");
 }
 
+// presets for the Project Logical Editor
+{
+    static string NoIds(string s) => System.Text.RegularExpressions.Regex.Replace(s, " ID=\"\\d+\"", "").Replace("\r", "").TrimEnd();
+    Check(NoIds(PlePresets.Reference()) == NoIds(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ple-reference.xml"))), "preset is the same as the one that works in Cubase");
+    foreach (var a in new[] { Kinds.Audio, Kinds.Folder, Kinds.Standard, Kinds.Other, Kinds.All, Kinds.All & ~Kinds.Midi, Kinds.Vca | Kinds.Folder })
+    {
+        string x = PlePresets.Build(new TrackRule("A & B", true, "Bass, <Sub>,, bass ,Tom", a));
+        var d = System.Xml.Linq.XDocument.Parse(x);
+        Check(d.Descendants("string").Where(e => (string?)e.Attribute("name") == "String").Select(e => (string)e.Attribute("value")!).SequenceEqual(["A & B", "Bass", "<Sub>", "Tom"]), $"words and color, {a}");
+        Check(d.Descendants("obj").Select(e => (string)e.Attribute("ID")!).Distinct().Count() == d.Descendants("obj").Count(), $"preset IDs are unique, {a}");
+    }
+    var n = PlePresets.FileNames(["INPUT/OUTPUT CH", "INPUT-OUTPUT CH", "STRINGS  (ORCH)", "a", "A"]);
+    Check(n["STRINGS  (ORCH)"] == "CPE STRINGS (ORCH)" && n.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 5 && n.Values.All(v => v.IndexOfAny(Path.GetInvalidFileNameChars()) < 0), "file names are valid and unique");
+
+    string dir = Path.Combine(tmp, "ple", "CPE");
+    TrackRule bass = new("BASS GUITAR", true, "Bass, Sub, Bass Guitar"), gtr = new("GTR", true, "Guitar"), off = new("OFF", false, "x"), none = new("EMPTY", true, " , "), gone = new("GONE", true, "Gone");
+    var known = new HashSet<string> { "BASS GUITAR", "GTR", "OFF", "EMPTY" };
+    var w1 = PlePresets.Write(dir, [bass, gtr, off, none, gone], known);
+    Check(w1.New.Count == 2 && Directory.GetFiles(dir).Length == 2, "only rules that are on, have words and have a color");
+    Check(PlePresets.Write(dir, [bass, gtr], known) is { Unchanged: 2, New.Count: 0, Updated.Count: 0 }, "second time nothing changes");
+    Check(PlePresets.Write(dir, [bass with { Enabled = false }, gtr], known, new HashSet<string> { "CPE BASS GUITAR" }) is { Removed.Count: 0, Kept: ["CPE BASS GUITAR"] } && File.Exists(Path.Combine(dir, "CPE BASS GUITAR.xml")), "a preset that another macro uses is kept");
+    File.WriteAllText(Path.Combine(dir, "CPE OFF.xml"), "someone else's"); File.WriteAllText(Path.Combine(dir, "Mine.xml"), "mine");
+    var w3 = PlePresets.Write(dir, [bass with { Enabled = false }, gtr with { Keywords = "Gtr" }, off], known);
+    Check(w3.Removed.SequenceEqual(["CPE BASS GUITAR"]) && w3.Updated.SequenceEqual(["CPE GTR"]) && File.Exists(Path.Combine(dir, "CPE OFF.xml")) && File.Exists(Path.Combine(dir, "Mine.xml")), "removes only its own presets");
+    Check(PlePresets.Write(dir, [off with { Enabled = true }], known) is { NotOurs.Count: 1, New.Count: 0 } && File.ReadAllText(Path.Combine(dir, "CPE OFF.xml")) == "someone else's", "does not overwrite a preset of someone else");
+    Check(PlePresets.Write(dir, [gtr], new HashSet<string>()) is { Removed.Count: 0 } && File.Exists(Path.Combine(dir, "CPE GTR.xml")), "presets of colors that are not open stay");
+
+    Check(PlePresets.Clashes(bass, [bass, gtr]) is [{ Word: "Bass Guitar", OtherWord: "Guitar", Mutual: false }] && PlePresets.Clashes(gtr, [bass, gtr]).Count == 0, "the more specific rule is the one that clashes");
+    Check(PlePresets.Clashes(bass, [gtr with { Apply = Kinds.Group }]).Count == 0 && PlePresets.Clashes(bass, [gtr with { Apply = Kinds.All }]).Count == 1, "clash only for the same kind of channel");
+    Check(bass.Matches("my SUB 1") && !gtr.Matches("Bass 1"), "matching a track name");
+
+    string rf = Path.Combine(tmp, "rules", "TrackRules.json");
+    var book = new RuleBook(rf); Check(book.Load() == null, "no rules yet");
+    book.Set(book.Get("A")); Check(!book.IsDirty, "looking at a color does not make a rule");
+    book.Set(bass); book.Set(TrackRule.For("X") with { Enabled = true, Apply = Kinds.Fx }); book.Renamed("X", "Y"); book.Renamed("BASS GUITAR", "BASS"); book.Renamed("X", "BASS"); book.Save();
+    var again = new RuleBook(rf); again.Load();
+    Check(again.All.Count() == 4 && again.Find("Y") is { Keywords: "Y", Enabled: true, Apply: Kinds.Fx } && again.Find("BASS")!.Keywords == bass.Keywords && again.Find("X") != null, "rules survive saving and renaming");
+    File.WriteAllText(rf, "{oops"); Check(again.Load() is { } aside && File.ReadAllText(aside) == "{oops" && !again.All.Any(), "damaged rules are put aside");
+
+    // the conditions do what the tick boxes say, worked out for every kind of track and every combination
+    static string Expr(string xml) => string.Concat(System.Xml.Linq.XDocument.Parse(xml).Descendants("list").First(e => (string?)e.Attribute("name") == "Filter").Elements("obj").Select(o =>
+    {
+        int I(string name) => (int)o.Elements("int").First(e => (string?)e.Attribute("name") == name).Attribute("value")!;
+        string V() => (string)o.Elements("obj").First().Elements().First().Attribute("value")!;
+        return (string)o.Attribute("class")! switch { "leToken" => I("Digit") switch { 101 => "(", 102 => ")", 103 => "&", _ => "|" }, "leContainerTypeTarget" => $"C{V()};", "leMediaTypeTarget" => (I("Type") == 200 ? "M" : "N") + V() + ";", _ => "W" };
+    }));
+    static bool Eval(string e, int c, int m)
+    {
+        int at = 0;
+        bool Or() { bool v = And(); while (at < e.Length && e[at] == '|') { at++; bool r = And(); v |= r; } return v; }
+        bool And() { bool v = Atom(); while (at < e.Length && e[at] == '&') { at++; bool r = Atom(); v &= r; } return v; }
+        bool Atom()
+        {
+            char k = e[at++];
+            if (k == '(') { bool v = Or(); if (e[at++] != ')') throw new Exception("bracket"); return v; }
+            if (k == 'W') return true;
+            int end = e.IndexOf(';', at), n = int.Parse(e[at..end]); at = end + 1;
+            return k == 'C' ? c == n : k == 'M' ? m == n : m != n;
+        }
+        bool all = Or(); if (at != e.Length) throw new Exception("rest"); return all;
+    }
+    (Kinds K, int C, int M)[] tracks = [(Kinds.Audio, 1, 0), (Kinds.Midi, 1, 1), (Kinds.Automation, 1, 2), (Kinds.Marker, 1, 3), (Kinds.Transpose, 1, 4), (Kinds.Arranger, 1, 5), (Kinds.Tempo, 1, 6), (Kinds.Signature, 1, 7), (Kinds.Chord, 1, 8), (Kinds.Video, 1, 10), (Kinds.Group, 1, 11), (Kinds.Fx, 1, 12), (Kinds.Device, 1, 13), (Kinds.Vca, 1, 14), (Kinds.Folder, 0, 99), (Kinds.None, 3, 0), (Kinds.None, 2, 1)];
+    var rnd = new Random(1);
+    var sets = Enumerable.Range(1, 31).Concat(Enumerable.Range(0, 15).SelectMany(i => new[] { 1 << i, 32767 & ~(1 << i) })).Concat(Enumerable.Range(0, 600).Select(_ => rnd.Next(1, 32768))).Append(32767);
+    var bad = new List<string>();
+    foreach (int i in sets)
+    {
+        string e = Expr(PlePresets.Build(new TrackRule("A", true, "x, y", (Kinds)i)));
+        foreach (var t in tracks) if (Eval(e, t.C, t.M) != (t.K != Kinds.None && ((Kinds)i).HasFlag(t.K))) bad.Add($"{(Kinds)i}: {t.K} {e}");
+    }
+    Check(bad.Count == 0, "every type alone, all but one, and 600 mixes select exactly those tracks " + string.Join(" / ", bad.Take(3)));
+
+    // the file of the first 1.2 test version
+    File.WriteAllText(rf, """[{"Color":"BASS GUITAR","Enabled":true,"Keywords":"BASS GUITAR, bass","Apply":"All","Words":["BASS GUITAR","bass"]},{"Color":"MARKERS","Enabled":true,"Keywords":"MARKERS","Apply":"Tracks","Words":["MARKERS"]},{"Color":"F","Enabled":false,"Keywords":"F","Apply":"FolderChannels"}]""");
+    var olds = new RuleBook(rf); Check(olds.Load() == null && olds.All.Count() == 3 && olds.Find("BASS GUITAR") is { Apply: Kinds.All, InMacro: true, Enabled: true, Keywords: "BASS GUITAR, bass" } && olds.Find("MARKERS")!.Apply == (Kinds.Audio | Kinds.Midi | Kinds.Other) && olds.Find("F") is { Apply: Kinds.Folder, Enabled: false } && olds.MacroName == RuleBook.DefaultMacro, "rules of the earlier version are read");
+    Check(RuleBook.ReadKinds("Audio, Midi, Other") == (Kinds.Standard | Kinds.Other) && RuleBook.ReadKinds("63") != Kinds.None && Enum.GetValues<Kinds>().All(k => RuleBook.ReadKinds(k.ToString()) == k), "track types are read back");
+    var pre = new RuleBook(Path.Combine(tmp, "rules", "none.json")) { DefaultKinds = Kinds.Audio | Kinds.Folder }; pre.Load();
+    Check(pre.Get("Z").Apply == (Kinds.Audio | Kinds.Folder) && !pre.IsDirty, "default track types for a color without settings");
+    pre.Set(pre.Get("Z") with { Enabled = true }); pre.DefaultKinds = Kinds.Fx; Check(pre.Get("Z").Apply == (Kinds.Audio | Kinds.Folder) && pre.Get("Q").Apply == Kinds.Fx, "other defaults do not change existing settings");
+    string kindsFile = Path.Combine(tmp, "kinds-options.json"); new Options(TrackKinds: Kinds.Marker | Kinds.Vca).Save(kindsFile);
+    Check(Options.Load(kindsFile).TrackKinds == (Kinds.Marker | Kinds.Vca), "options keep the track types");
+    File.WriteAllText(kindsFile, "{\"DividerText\":\"==\"}"); Check(Options.Load(kindsFile) is { TrackKinds: Kinds.Standard, DividerText: "==" }, "options of an earlier version");
+    olds.MacroName = "Mine"; olds.Set(olds.Get("F") with { InMacro = false, Apply = Kinds.None }); olds.Save();
+    var news = new RuleBook(rf); news.Load();
+    Check(news.MacroName == "Mine" && news.Find("F") is { InMacro: false, Apply: Kinds.None } && news.All.SequenceEqual(olds.All.OrderBy(r => r.Color, StringComparer.Ordinal)), "macro name and choices survive saving");
+
+    TrackRule a1 = new("A", true, "Bass Guitar"), b1 = new("B", true, "Bass"), c1 = new("C", true, "Drums"), d1 = new("D", true, "Bass Guitar Solo");
+    Check(string.Concat(PlePresets.MacroOrder([d1, a1, c1, b1]).Select(r => r.Color)) == "CBAD", "specific presets come last in the macro");
+}
+
+// the macro in Key Commands.xml
+{
+    const string head = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<KeyCommands>\r\n   <list name=\"Categories\" type=\"list\">\r\n      <item>\r\n         <string name=\"Name\" value=\"Process Project Logical Editor\"/>\r\n         <list name=\"Commands\" type=\"list\">\r\n         </list>\r\n      </item>\r\n";
+    string none = head + "   </list>\r\n</KeyCommands>\r\n", empty = head + "   </list>\r\n   <list name=\"Macros\" type=\"list\"/>\r\n</KeyCommands>\r\n";
+    foreach (var (t, what) in new[] { (none, "no list"), (empty, "empty list") })
+        Check(Macros.Read(Macros.Write(t, "M & <1>", ["CPE A", "CPE B"])) is [{ Name: "M & <1>", Steps: ["CPE A", "CPE B"] }], $"first macro, {what}");
+    Throws<InvalidDataException>(() => Macros.Write("<Other></Other>", "M", ["CPE A"]), "another file is refused");
+
+    string real = args.Length > 0 ? Path.Combine(args[0], Macros.FileName) : "";
+    if (File.Exists(real))
+    {
+        string t = File.ReadAllText(real);
+        var had = Macros.Read(t);
+        string w = Macros.Write(t, "Macro of the test", ["CPE A", "CPE B"]);
+        var now = Macros.Read(w);
+        Check(now.Count == had.Count + 1 && now[^1].Name == "Macro of the test" && now.Take(had.Count).Zip(had).All(z => z.First.Name == z.Second.Name && z.First.Steps.SequenceEqual(z.Second.Steps)), $"macro is added after the {had.Count} others");
+        System.Xml.Linq.XDocument.Parse(w);
+        Check(Macros.Write(w, "Macro of the test", ["CPE A", "CPE B"]) == w, "nothing changes the second time");
+        Check(Macros.Write(w, "Macro of the test", []) == w && Macros.Write(w, "", ["CPE A"]) == w, "without presets or a name nothing is removed");
+        string keyed = w.Replace("<string name=\"Name\" value=\"Macro of the test\"/>\r\n            </item>", "<string name=\"Name\" value=\"Macro of the test\"/>\r\n               <string name=\"Key\" value=\"Ctrl+Alt+7\" wide=\"true\"/>\r\n            </item>");
+        Check(keyed != w, "found the command of the macro");
+        string upd = Macros.Write(keyed, "Macro of the test", ["CPE B"]), more = Macros.Write(keyed, "New name", ["CPE B"]);
+        const string withKey = "value=\"Macro of the test\"/>\r\n               <string name=\"Key\" value=\"Ctrl+Alt+7\"";
+        Check(Macros.Read(upd)[^1] is { Name: "Macro of the test", Steps: ["CPE B"] } && Macros.Read(upd).Count == now.Count && upd.Contains(withKey), "the same name updates the macro and keeps the key command");
+        Check(Macros.Read(more) is [.., { Name: "Macro of the test", Steps: ["CPE A", "CPE B"] }, { Name: "New name", Steps: ["CPE B"] }] && Macros.Read(more).Count == now.Count + 1 && more.Contains(withKey), "a new name adds a macro and keeps the old one");
+        System.Xml.Linq.XDocument.Parse(more);
+        if (had.Count > 0) Throws<InvalidOperationException>(() => Macros.Write(t, had[0].Name, ["CPE A"]), "a macro of the user is never replaced");
+    }
+}
+
 // list operations
 var l = L(6);
 Check(N(Ops.Move(l, Ids(l, 1, 3), 6)) == "c0,c2,c4,c5,c1,c3", "move set to end");
@@ -104,7 +224,7 @@ foreach (var src in args)
     string orig = Txt(dir, "Defaults.xml");
 
     // nothing changed: nothing written
-    Check(w.Save().Written.Count == 0 && Txt(dir, "Defaults.xml") == orig && !Directory.Exists(Path.Combine(dir, "Palette Backups")), "no-op save writes nothing");
+    Check(w.Save().Written.Count == 0 && Txt(dir, "Defaults.xml") == orig && !Directory.Exists(w.BackupRoot!), "no-op save writes nothing");
 
     // an own backup location, also one that cannot be used
     string ownDir = Path.Combine(tmp, "own backups " + Guid.NewGuid().ToString("N")), blocked = Path.Combine(tmp, "file" + Guid.NewGuid().ToString("N"));
@@ -116,8 +236,17 @@ foreach (var src in args)
     Check(wb.Editor.IsDirty && File.ReadAllBytes(wb.DefaultsPath!).SequenceEqual(before0), "nothing written without a backup");
     wb.BackupLocation = ownDir;
     var bres = wb.Save();
-    Check(bres.BackupFolder!.StartsWith(Path.Combine(ownDir, Path.GetFileName(bdir))) && !Directory.Exists(Path.Combine(bdir, "Palette Backups")), "backup goes to the own location");
+    Check(bres.BackupFolder!.StartsWith(Path.Combine(ownDir, Path.GetFileName(bdir), "Palettes")) && !Directory.Exists(wb.DefaultBackupRoot!), "backup goes to the own location");
     Check(bres.Written.All(f => File.Exists(Path.Combine(bres.BackupFolder!, Path.GetFileName(f)))), "own backup is complete");
+
+    // key commands have their own part of the backup folder
+    if (File.Exists(Path.Combine(src, Macros.FileName)))
+    {
+        var wk = Fresh(out var kdir); string kf = Path.Combine(kdir, Macros.FileName); File.Copy(Path.Combine(src, Macros.FileName), kf); var kb = File.ReadAllBytes(kf);
+        string? kd = wk.SaveMacro("Macro of the test", ["CPE A"]);
+        Check(kd != null && kd.StartsWith(Path.Combine(kdir, "CPE Backups", "Key Commands")) && File.ReadAllBytes(Path.Combine(kd, Macros.FileName)).SequenceEqual(kb) && wk.ReadMacros()[^1].Name == "Macro of the test", "backup of the key commands");
+        Check(wk.SaveMacro("Macro of the test", ["CPE A"]) == null && Directory.GetDirectories(Path.Combine(wk.BackupRoot!, "Key Commands")).Length == 1, "no change, no backup");
+    }
 
     // our writer produces exactly Cubase's own formatting: change every set, change it back, compare bytes
     foreach (var p in e.Palettes) e.SetColors(p.Key, p.Colors.Add(ColorEntry.New(0xFF010203, "x & <y> \"z\" é♪")));

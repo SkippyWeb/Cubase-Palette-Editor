@@ -6,7 +6,7 @@
 
 
 
-The **Cubase Palette Editor (CPE)** is a small Windows app for managing the track colors of Steinberg Cubase. It opens the color palettes that Cubase stores in its settings files and shows them as a clear list or grid. You can use it to change, name, sort and copy colors, and to separate them into sections with dividers. It also lets you keep several palettes side by side and choose which one is active in Cubase 16. This application was inspired by the [Cubendo Palette Editor](https://www.poundsound.uk/about/) from Marcus Dellicompagni
+The **Cubase Palette Editor (CPE)** is a small Windows app for managing the track colors of Steinberg Cubase. It opens the color palettes that Cubase stores in its settings files and shows them as a clear list or grid. You can use it to change, name, sort and copy colors, and to separate them into sections with dividers. It also lets you keep several palettes side by side and choose which one is active in Cubase 16. CPE can also make presets and a macro for Cubase that color your tracks by their name. This application was inspired by the [Cubendo Palette Editor](https://www.poundsound.uk/about/) from Marcus Dellicompagni.
 
 ## What it does
 
@@ -15,12 +15,13 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 - Paste only the color, without changing the name
 - Add several colors at once: identical, shades or a gradient
 - Insert dividers to separate sections, with your own text and color
-- Filter by name, and copy, move or delete everything the filter shows
+- Color your tracks by name: CPE makes presets for the Project Logical Editor (PLE) of Cubase, and a macro that runs them all
+- Filter by name, by PLE preset and by macro, and copy, move or delete everything the filter shows
 - Create, duplicate, rename and delete palettes, from scratch or from predefined ones
 - Keep palettes in your own library, and move them between the library and Cubase 16
 - See at a glance which palette is active in Cubase 16, choose another one, or go back to the 16 factory colors
 - Get a warning before colors move to another position
-- Get an automatic backup of the old files with every save, in a folder of your choice
+- Get an automatic backup of the old files before every change to the Cubase settings, in a folder of your choice
 
 ## How to use it
 
@@ -32,6 +33,18 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 
 The [manual](manual/CPE%20Manual.docx) describes every function. The [tutorial](manual/CPE%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
 
+## Color your tracks by name
+
+A color can go to all tracks that have a certain word in their name. For example, all tracks with "Lead Vocal" or "Lead Vox" in their name get the color LEAD VOCAL.
+
+1. Select a color and tick **Create a PLE preset for this color**.
+2. Type one or more keywords, and tick the track types that should get the color: audio, instrument/MIDI, group, FX, folder and more.
+3. Repeat this for your other colors.
+4. Close Cubase, save your palettes and click **PLE** at the top. Enter a name for the macro and click **Create presets and macro**.
+5. Start Cubase and choose your macro in **Edit > Macros**. The colors have to be in the active palette. You can also give it a key command.
+
+A new macro name adds a macro, and your older macros stay. If you use the name of a macro that CPE made before, CPE updates that macro and it keeps its key command. CPE does not change macros and presets that you made yourself.
+
 ## Why tracks can change color
 
 Tracks in an existing project can change color in two situations:
@@ -41,16 +54,24 @@ Tracks in an existing project can change color in two situations:
 
 The second situation happens inside Cubase, and this app cannot prevent it. The palettes themselves do not change. Save a copy of your project before you switch palettes, and check the track colors afterwards.
 
+This is why CPE can make PLE presets and a macro (see [Color your tracks by name](#color-your-tracks-by-name)). After you switch to another palette, run the macro in Cubase to color your tracks again in one go. This works because a preset looks up its color by name, not by its position or its color value. The new palette must have colors with exactly the same names, and only tracks that match a keyword get their color back.
+
 
 
 ## Restore a backup
 
-Backups are in the folder `Palette Backups` in your Cubase settings folder, unless you chose another folder in Options. The **Backups** button opens it. Each backup has its date and time as name.
+Backups are in the folder `CPE Backups` in your Cubase settings folder, unless you chose another folder in Options. The **Backups** button opens it. Each backup has its date and time as name. There are two subfolders:
+
+- `Palettes` has the palettes from before each save
+- `Key Commands` has the macros and key commands from before each time CPE added or changed a macro
+
+Backups from version 1.1 and earlier are in the folder `Palette Backups` and stay there.
 
 Close Cubase and copy the files from the backup back to where they came from:
 
 - `Defaults.xml` to the Cubase settings folder, for example `%APPDATA%\Steinberg\Cubase 16_64`
 - `RAMPresets.xml`, if there is one, to the `Presets` folder inside it
+- `Key Commands.xml` to the Cubase settings folder, if you want your earlier macros back. Changes that you made to your key commands after the backup are then lost.
 
 ## Tested with
 
