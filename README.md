@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/icon.png" width="96" alt="Cubase Palette Editor icon"></p>
+<p align="center"><img src="images/icon.png" width="96" alt="Cubase Palette Editor icon"></p>
 
 <h1 align="center">Cubase Palette Editor (CPE)</h1>
 
@@ -30,7 +30,7 @@ The **Cubase Palette Editor (CPE)** is a small Windows app for managing the trac
 4. Click **Save**. The old files are backed up first.
 5. Start Cubase.
 
-The [manual](docs/Cubase%20Palette%20Editor%20Manual.docx) describes every function. The [tutorial](docs/Cubase%20Palette%20Editor%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
+The [manual](manual/CPE%20Manual.docx) describes every function. The [tutorial](docs/CPE%20Tutorial.docx) takes you step by step through making your own palette. Both are Word documents.
 
 ## Why tracks can change color
 
