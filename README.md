@@ -59,7 +59,7 @@ If future updates of Cubase change the underlying data structure of `Defaults.xm
 The app is made with C#, WPF and .NET 10. You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```
-git clone https://github.com/ahcvankampen/Cubase-Palette-Editor.git
+git clone https://github.com/SkippyWeb/Cubase-Palette-Editor.git
 cd Cubase-Palette-Editor/CubasePaletteEditor
 dotnet run --project App
 ```
@@ -82,9 +82,9 @@ Cubase is a trademark of Steinberg Media Technologies GmbH. This application is 
 
 | Version                                                      | Size   | Needs                                                        |
 | ------------------------------------------------------------ | ------ | ------------------------------------------------------------ |
-| **[Cubase Palette Editor with .NET](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.with.NET.exe)** (recommended) | 62 MB  | Nothing else                                                 |
-| [Cubase Palette Editor, small version](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.4 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
+| **[Cubase Palette Editor with .NET](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.with.NET.exe)** (recommended) | 62 MB  | Nothing else                                                 |
+| [Cubase Palette Editor, small version](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases/latest/download/Cubase.Palette.Editor.exe) | 0.4 MB | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/ahcvankampen/Cubase-Palette-Editor/releases).
+Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases).
 
 The program is not digitally signed, so Windows may show "Windows protected your PC". If you downloaded it from this page, click **More info** and then **Run anyway**.
