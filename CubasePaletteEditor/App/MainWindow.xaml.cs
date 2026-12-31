@@ -113,19 +113,23 @@ public partial class MainWindow : Window
     private (string Name, bool Sure)? RunningCubase()
     {
         static (string, string) Id(string s) => (Regex.Match(s, "^[A-Za-z]+").Value.ToLowerInvariant(), Regex.Match(s, @"\d+$").Value);
-        var names = Process.GetProcesses().Select(p => { using (p) return p.ProcessName; }).Where(n => Regex.IsMatch(n, @"^(Cubase|Nuendo)\s?\w*\s?\d+$", RegexOptions.IgnoreCase)).ToList();
+        var names = RunningNames();
         if (names.Count == 0) return null;
         string folder = Path.GetFileName(Path.GetDirectoryName(_ws.DefaultsPath)) ?? "";
         if (!Regex.IsMatch(folder, @"^(Cubase|Nuendo)\b.*\d+_64$", RegexOptions.IgnoreCase)) return (names[0], false);
         return names.Find(n => Id(n) == Id(folder[..^3])) is { } same ? (same, true) : null; // another version has its own files
     }
 
+    private static List<string> RunningNames() => Process.GetProcesses().Select(p => { using (p) return p.ProcessName; }).Where(n => Regex.IsMatch(n, @"^(Cubase|Nuendo)\s?\w*\s?\d+$", RegexOptions.IgnoreCase)).ToList();
+
+    private static readonly string SettingsRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Steinberg");
+
     private static List<string> CubaseFolders()
     {
-        string root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Steinberg");
+        string root = SettingsRoot;
         if (!Directory.Exists(root)) return [];
         static int Version(string d) => int.TryParse(Regex.Match(Path.GetFileName(d), @"\d+").Value, out int v) ? v : 0;
-        return Directory.GetDirectories(root).Where(d => Regex.IsMatch(Path.GetFileName(d), @"^(Cubase|Nuendo)\b.*\d+_64$") && File.Exists(Path.Combine(d, "Defaults.xml")))
+        return Directory.GetDirectories(root).Where(d => Workspace.IsVersion(Path.GetFileName(d)) && File.Exists(Path.Combine(d, "Defaults.xml")))
             .OrderByDescending(Version).ThenBy(d => d).ToList();
     }
 

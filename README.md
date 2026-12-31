@@ -45,7 +45,11 @@ A color can go to all tracks that have a certain word in their name. For example
 4. Close Cubase, save your palettes and click **PLE** at the top. Enter a name for the macro and click **Create presets and macro**.
 5. Start Cubase and choose your macro in **Edit > Macros**. The colors have to be in the active palette. You can also give it a key command.
 
-A new macro name adds a macro, and your older macros stay. If you use the name of a macro that CPE made before, CPE updates that macro and it keeps its key command. CPE does not change macros and presets that you made yourself.
+A new macro name adds a macro. If you use the name of a macro that CPE made before, CPE updates that macro and it keeps its key command. CPE does not change macros and presets that you made yourself.
+
+Every macro has its own presets, so your older macros keep working as they did when you change keywords for a new one. The names of the presets end with the code of their macro, for example `CPE DRUM (K7QF)`.
+
+If you remove a macro in Cubase, its presets stay. Click **PLE** and then **Clean up presets** to see which presets are still used by a macro, and to remove the ones you no longer need.
 
 ## Why tracks can change color
 
@@ -62,10 +66,11 @@ This is why CPE can make PLE presets and a macro (see [Color your tracks by name
 
 ## Restore a backup
 
-Backups are in the folder `CPE Backups` in your Cubase settings folder, unless you chose another folder in Options. The **Backups** button opens it. Each backup has its date and time as name. There are two subfolders:
+Backups are in the folder `CPE Backups` in your Cubase settings folder, unless you chose another folder in Options. The **Backups** button opens it. Each backup has its date and time as name. There are three subfolders:
 
 - `Palettes` has the palettes from before each save
 - `Key Commands` has the macros and key commands from before each time CPE added or changed a macro
+- `PLE Presets` has the presets that you removed with **Clean up presets**
 
 Backups from version 1.1 and earlier are in the folder `Palette Backups` and stay there.
 

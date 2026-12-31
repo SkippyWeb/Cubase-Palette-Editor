@@ -85,7 +85,9 @@ public partial class MainWindow
     {
         EndRename();
         var colors = new[] { Cur, _ws.Default }.OfType<Palette>().Concat(Ed.Palettes).SelectMany(p => p.Colors).Where(c => !c.IsDivider && c.Name.Trim() != "").ToList();
-        new PleWindow(this, _book, colors, _ws, RunningCubase).ShowDialog();
+        // Tests use their own folder instead of the real settings of all versions.
+        _ws.VersionsRoot = Environment.GetEnvironmentVariable("CPE_DOCUMENTS") is { Length: > 0 } ? Path.GetDirectoryName(Path.GetDirectoryName(_ws.DefaultsPath)) : SettingsRoot;
+        new PleWindow(this, _book, colors, _ws, RunningCubase, () => RunningNames().FirstOrDefault()).ShowDialog();
         SaveRules();
         RulesChanged();
     }

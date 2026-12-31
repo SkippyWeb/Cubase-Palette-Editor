@@ -216,17 +216,49 @@ public static class PlePresets
         return r;
     }
 
-    public sealed record Result(IReadOnlyList<string> New, IReadOnlyList<string> Updated, IReadOnlyList<string> Removed, IReadOnlyList<string> NotOurs, IReadOnlyList<string> Kept, int Unchanged);
+    // A macro has its own presets, so that a change for one macro never reaches another. Their names end with the code of that macro: "CPE DRUM (K7QF)".
+    private const string CodeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ", CodeDigits = "23456789"; // no I, O, 0 and 1: too much alike
+
+    /// <summary>Always both letters and digits, so a normal word between brackets is no code.</summary>
+    public static string? CodeOf(string preset) =>
+        Regex.Match(preset, @" \(([A-HJ-NP-Z2-9]{4})\)$") is { Success: true } m && m.Groups[1].Value is var c && c.Any(char.IsDigit) && c.Any(char.IsLetter) ? c : null;
 
     /// <summary>
-    /// Writes a preset for every rule that is on and has a color in <paramref name="known"/>, and removes the presets of rules that are off.
-    /// Presets of colors that are not in the open palettes stay as they are: they may belong to another version of Cubase.
-    /// Presets in <paramref name="inUse"/> are kept too: a macro would lose a step without them.
+    /// The code for the presets of a macro. A macro that exists keeps its code, unless another macro (a copy, or one in another version of Cubase) runs presets with that code too.
     /// </summary>
-    public static Result Write(string folder, IReadOnlyCollection<TrackRule> rules, IReadOnlySet<string> known, IReadOnlySet<string>? inUse = null)
+    public static string CodeFor(string file, string macro, IReadOnlyList<MacroUse> all, IEnumerable<string> existing)
     {
-        var names = FileNames(rules.Select(r => r.Color));
-        List<string> made = [], updated = [], removed = [], foreign = [], kept = [];
+        bool Self(MacroUse m) => m.File == file && m.Name == macro;
+        var now = all.FirstOrDefault(Self)?.Steps.Select(CodeOf).Distinct().ToList();
+        if (now is [{ } code] && !all.Any(m => !Self(m) && m.Steps.Any(s => CodeOf(s) == code))) return code;
+        var taken = existing.Concat(all.SelectMany(m => m.Steps)).Select(CodeOf).ToHashSet();
+        while (true)
+        {
+            var c = new[] { Pick(CodeLetters), Pick(CodeDigits), Pick(CodeLetters + CodeDigits), Pick(CodeLetters + CodeDigits) };
+            Random.Shared.Shuffle(c);
+            if (!taken.Contains(new string(c))) return new string(c);
+        }
+        static char Pick(string from) => from[Random.Shared.Next(from.Length)];
+    }
+
+    /// <summary>File names for the presets, by color. Those in the macro get its code.</summary>
+    public static Dictionary<string, string> FileNames(IEnumerable<string> colors, string? code, IReadOnlySet<string> inMacro) =>
+        FileNames(colors).ToDictionary(n => n.Key, n => code != null && inMacro.Contains(n.Key) ? $"{n.Value} ({code})" : n.Value);
+
+    /// <summary>All preset files of this app in the folder.</summary>
+    public static List<string> Existing(string folder) =>
+        !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, "*.xml").Where(f => IsOurs(File.ReadAllText(f))).Select(f => Path.GetFileNameWithoutExtension(f)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    public sealed record Result(IReadOnlyList<string> New, IReadOnlyList<string> Updated, IReadOnlyList<string> NotOurs, IReadOnlyList<string> Locked, int Unchanged);
+
+    /// <summary>
+    /// Writes a preset for every rule that is on and has a color in <paramref name="known"/>.
+    /// Presets in <paramref name="inUse"/> belong to other macros. They never change: they are reported in Locked.
+    /// </summary>
+    public static Result Write(string folder, IReadOnlyCollection<TrackRule> rules, IReadOnlySet<string> known, IReadOnlyDictionary<string, string>? names = null, IReadOnlySet<string>? inUse = null)
+    {
+        names ??= FileNames(rules.Select(r => r.Color));
+        List<string> made = [], updated = [], foreign = [], locked = [];
         int same = 0;
         var make = rules.Where(r => r.IsReady && known.Contains(r.Color)).ToList();
         if (make.Count > 0) Directory.CreateDirectory(folder);
@@ -236,19 +268,44 @@ public static class PlePresets
             string? old = File.Exists(file) ? File.ReadAllText(file) : null;
             if (old == text) { same++; continue; }
             if (old != null && !IsOurs(old)) { foreign.Add(name); continue; }
+            if (old != null && inUse?.Contains(name) == true) { locked.Add(name); continue; }
             File.WriteAllText(file + ".tmp", text, new UTF8Encoding(false));
             File.Move(file + ".tmp", file, true);
             (old == null ? made : updated).Add(name);
         }
-        foreach (var r in rules.Where(r => !r.Enabled))
+        return new(made, updated, foreign, locked, same);
+    }
+
+    /// <summary>
+    /// Removes the presets that are no longer wanted: those without a code of rules that are off, and those with the code of the macro that are not among its steps.
+    /// Presets in <paramref name="inUse"/> are kept: another macro would lose a step without them.
+    /// Presets without a code of colors that are not in the open palettes stay as they are: they may belong to another version of Cubase.
+    /// </summary>
+    public static (List<string> Removed, List<string> Kept) RemoveOld(string folder, IReadOnlyCollection<TrackRule> rules, string? code = null, IReadOnlyList<string>? steps = null, IReadOnlySet<string>? inUse = null)
+    {
+        var plain = FileNames(rules.Select(r => r.Color));
+        var off = rules.Where(r => !r.Enabled).Select(r => plain[r.Color]).ToHashSet();
+        List<string> removed = [], kept = [];
+        foreach (string name in Existing(folder))
         {
-            string file = Path.Combine(folder, names[r.Color] + ".xml");
-            if (!File.Exists(file) || !IsOurs(File.ReadAllText(file))) continue;
-            if (inUse?.Contains(names[r.Color]) == true) { kept.Add(names[r.Color]); continue; }
-            File.Delete(file);
-            removed.Add(names[r.Color]);
+            if (!off.Contains(name) && (code == null || CodeOf(name) != code || steps?.Contains(name) != false)) continue;
+            if (inUse?.Contains(name) == true) { kept.Add(name); continue; }
+            File.Delete(Path.Combine(folder, name + ".xml"));
+            removed.Add(name);
         }
-        return new(made, updated, removed, foreign, kept, same);
+        return (removed, kept);
+    }
+
+    /// <summary>Presets that have the same code and are used by the same macros. Nothing in UsedBy: they can be removed.</summary>
+    public sealed record Set(string? Code, IReadOnlyList<string> Presets, IReadOnlyList<string> UsedBy);
+
+    /// <summary>Uses: what runs a preset, with the text to show for it.</summary>
+    public static List<Set> Sets(string folder, IEnumerable<(string Preset, string By)> uses)
+    {
+        var by = uses.Distinct().ToLookup(u => u.Preset, u => u.By, StringComparer.OrdinalIgnoreCase);
+        return Existing(folder).GroupBy(n => (Code: CodeOf(n), By: string.Join("\n", by[n])))
+            .Select(g => new Set(g.Key.Code, g.ToList(), by[g.First()].ToList()))
+            .OrderBy(s => s.UsedBy.Count > 0).ThenBy(s => s.Code, StringComparer.Ordinal).ToList();
     }
 
     private static bool IsOurs(string text) => text.Contains($"value=\"{Mark}\"");

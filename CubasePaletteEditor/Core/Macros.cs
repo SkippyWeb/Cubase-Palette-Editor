@@ -1,5 +1,8 @@
 namespace PaletteEditor.Core;
 
+/// <summary>A macro in one of the files with key commands.</summary>
+public sealed record MacroUse(string File, string Name, List<string> Steps);
+
 /// <summary>
 /// The macro that runs the presets, in Key Commands.xml of Cubase. That file also holds all key commands of the user,
 /// so only the pieces of text that belong to this one macro are touched.
@@ -18,6 +21,11 @@ public static class Macros
 
     public static List<(string Name, List<string> Steps)> Read(string text) =>
         (ListOf(CubaseXml.Parse(text))?.Children.Where(c => c.Tag == "item") ?? []).Select(m => (NameOf(m) ?? "", Steps(m).Select(s => NameOf(s) ?? "").ToList())).ToList();
+
+    /// <summary>Presets of the Project Logical Editor that have a key command of their own.</summary>
+    public static List<string> WithKey(string text) =>
+        (CubaseXml.Parse(text).Children.Find(c => c.Tag == "KeyCommands")?.Child("list", "Categories")?.Children.Find(c => NameOf(c) == PresetCategory)?.Child("list", "Commands")?.Children ?? [])
+            .Where(c => c.Children.Any(k => k["name"] == "Key")).Select(c => NameOf(c) ?? "").ToList();
 
     /// <summary>
     /// Returns the text with the macro in it. A macro of this app with the same name is replaced and keeps its key command; with a new name a macro is added.

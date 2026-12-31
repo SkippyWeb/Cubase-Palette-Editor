@@ -23,7 +23,7 @@ public sealed class Workspace(string libraryPath)
     public string? BackupLocation { get; set; }
     public string? DefaultBackupRoot => DefaultsPath == null ? null : Path.Combine(Path.GetDirectoryName(DefaultsPath)!, BackupName);
     /// <summary>Both kinds of backup go in one folder, each in its own part. Up to version 1.1 there was only "Palette Backups".</summary>
-    public const string BackupName = "CPE Backups", PaletteBackups = "Palettes", KeyBackups = "Key Commands", OldBackupName = "Palette Backups";
+    public const string BackupName = "CPE Backups", PaletteBackups = "Palettes", KeyBackups = "Key Commands", PleBackups = "PLE Presets", OldBackupName = "Palette Backups";
     /// <summary>Where the backups of the opened files go. An own location can serve several Cubase versions, so each gets a folder there.</summary>
     public string? BackupRoot => DefaultsPath == null ? null
         : BackupLocation == null ? DefaultBackupRoot
@@ -209,18 +209,25 @@ public sealed class Workspace(string libraryPath)
         return at < 0 ? 0 : at;
     }
 
-    private string WriteWithBackup(string kind, List<(string Path, string Text, bool Bom)> jobs, DateTime now)
+    /// <summary>Copies the files to a new backup folder and checks the copies. Without a good backup nothing may change.</summary>
+    private string BackUp(string kind, IEnumerable<string> files, DateTime now)
     {
         string root = Path.Combine(BackupRoot!, kind), dir = Path.Combine(root, now.ToString("yyyy-MM-dd_HHmmss"));
         for (int i = 2; Directory.Exists(dir); i++) dir = Path.Combine(root, $"{now:yyyy-MM-dd_HHmmss}_{i}");
         try { Directory.CreateDirectory(dir); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { throw new IOException($"The backup folder cannot be used, so nothing was saved:\n{root}\n\nCheck that the drive is connected, or choose another backup location in Options.", x); }
-        foreach (var j in jobs)
+        foreach (string f in files)
         {
-            string b = Path.Combine(dir, Path.GetFileName(j.Path));
-            File.Copy(j.Path, b);
-            if (!File.ReadAllBytes(b).AsSpan().SequenceEqual(File.ReadAllBytes(j.Path))) throw new IOException("The backup could not be verified. Nothing was saved.");
+            string b = Path.Combine(dir, Path.GetFileName(f));
+            File.Copy(f, b);
+            if (!File.ReadAllBytes(b).AsSpan().SequenceEqual(File.ReadAllBytes(f))) throw new IOException("The backup could not be verified. Nothing was saved.");
         }
+        return dir;
+    }
+
+    private string WriteWithBackup(string kind, List<(string Path, string Text, bool Bom)> jobs, DateTime now)
+    {
+        string dir = BackUp(kind, jobs.Select(j => j.Path), now);
         var done = new List<string>();
         try
         {
@@ -248,8 +255,53 @@ public sealed class Workspace(string libraryPath)
     public string? KeyCommandsPath => DefaultsPath != null && Path.Combine(Path.GetDirectoryName(DefaultsPath)!, Macros.FileName) is var f && File.Exists(f) ? f : null;
 
     public bool MacroChanges(string name, IReadOnlyList<string> presets) => KeyCommandsPath is { } f && Read(f).Item1 is var t && Macros.Write(t, name, presets) != t;
-    /// <summary>All macros in Cubase, also those of the user.</summary>
+    /// <summary>All macros in the opened Cubase version, also those of the user.</summary>
     public List<(string Name, List<string> Steps)> ReadMacros() => KeyCommandsPath is { } f ? Macros.Read(Read(f).Item1) : [];
+
+    /// <summary>The folder with the settings folders of all Cubase versions. They share the presets, but each has its own macros.</summary>
+    public string? VersionsRoot { get; set; }
+
+    /// <summary>"Cubase 16_64", and not a copy such as "Cubase 16_64 - Copy": Cubase never reads that.</summary>
+    public static bool IsVersion(string folder) => System.Text.RegularExpressions.Regex.IsMatch(folder, @"^(Cubase|Nuendo)\b.*\d+_64$");
+
+    public sealed record Uses(List<MacroUse> Macros, List<(string File, string Preset)> Keys, List<string> Unreadable);
+
+    /// <summary>What runs presets in every Cubase version on this computer. A problem with the opened version is an error, a problem with another version is reported.</summary>
+    public Uses ReadAllUses()
+    {
+        var files = new List<string>();
+        if (KeyCommandsPath is { } own) files.Add(own);
+        if (VersionsRoot != null && Directory.Exists(VersionsRoot)) files.AddRange(Directory.GetDirectories(VersionsRoot).Where(d => IsVersion(Path.GetFileName(d))).Select(d => Path.Combine(d, Macros.FileName)).Where(File.Exists));
+        var r = new Uses([], [], []);
+        foreach (string f in files.Distinct(StringComparer.OrdinalIgnoreCase))
+            try
+            {
+                string t = Read(f).Item1;
+                // A damaged file would look like one without macros, and then its presets would seem unused.
+                if (System.Xml.Linq.XDocument.Parse(t).Root?.Name.LocalName != "KeyCommands") throw new InvalidDataException($"{f} is not a list of key commands of Cubase.");
+                r.Macros.AddRange(Macros.Read(t).Select(m => new MacroUse(f, m.Name, m.Steps)));
+                r.Keys.AddRange(Macros.WithKey(t).Select(p => (f, p)));
+            }
+            catch (Exception x) when (f != KeyCommandsPath && x is (IOException or UnauthorizedAccessException or InvalidDataException or System.Xml.XmlException)) { r.Unreadable.Add(f); }
+            catch (System.Xml.XmlException x) { throw new InvalidDataException($"{f} is damaged: {x.Message}", x); }
+        return r;
+    }
+
+    /// <summary>All presets of this app in the folder, with the macros and key commands that run them. The version is named when it is not the opened one.</summary>
+    public List<PlePresets.Set> PresetSets(string folder, Uses uses)
+    {
+        string In(string file) => file == KeyCommandsPath ? "" : $" ({Path.GetFileName(Path.GetDirectoryName(file))!.Replace("_64", "")})";
+        return PlePresets.Sets(folder, uses.Macros.SelectMany(m => m.Steps.Select(s => (s, m.Name + In(m.File)))).Concat(uses.Keys.Select(k => (k.Preset, "Own key command" + In(k.File)))));
+    }
+
+    /// <summary>Moves the presets to the backup folder. Returns that folder.</summary>
+    public string RemovePresets(string folder, IReadOnlyCollection<string> presets, DateTime? now = null)
+    {
+        var files = presets.Select(p => Path.Combine(folder, p + ".xml")).ToList();
+        string dir = BackUp(PleBackups, files, now ?? DateTime.Now);
+        foreach (string f in files) File.Delete(f);
+        return dir;
+    }
 
     /// <summary>Backs up Key Commands.xml and puts the macro in it. Returns the backup folder, or null when nothing had to change.</summary>
     public string? SaveMacro(string name, IReadOnlyList<string> presets, DateTime? now = null)

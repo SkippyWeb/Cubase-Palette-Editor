@@ -51,7 +51,7 @@ public sealed class OptionsWindow : Window
         var backup = new StackPanel();
         var browse = new Button { Content = "Browse…", Margin = new(8, 0, 0, 0) }; DockPanel.SetDock(browse, Dock.Right); DockPanel.SetDock(_useDefault, Dock.Right);
         var row = new DockPanel(); row.Children.Add(_useDefault); row.Children.Add(browse); row.Children.Add(_folder); backup.Children.Add(row);
-        backup.Children.Add(Note($"Every change to Cubase first puts a copy of the old files here: palettes in the subfolder {Workspace.PaletteBackups}, macros and key commands in the subfolder {Workspace.KeyBackups}. Existing backups stay where they are."));
+        backup.Children.Add(Note($"Every change to Cubase first puts a copy of the old files here: palettes in the subfolder {Workspace.PaletteBackups}, macros and key commands in the subfolder {Workspace.KeyBackups}, and presets that you clean up in the subfolder {Workspace.PleBackups}. Existing backups stay where they are."));
 
         var div = new StackPanel();
         div.Children.Add(new TextBlock { Text = "Text", Margin = new(0, 0, 0, 3) }); div.Children.Add(_text);

@@ -51,12 +51,40 @@ Check(ColorMath.FromHsv(new(120, 1, 1)) == 0xFF00FF00, "hsv green");
     var w1 = PlePresets.Write(dir, [bass, gtr, off, none, gone], known);
     Check(w1.New.Count == 2 && Directory.GetFiles(dir).Length == 2, "only rules that are on, have words and have a color");
     Check(PlePresets.Write(dir, [bass, gtr], known) is { Unchanged: 2, New.Count: 0, Updated.Count: 0 }, "second time nothing changes");
-    Check(PlePresets.Write(dir, [bass with { Enabled = false }, gtr], known, new HashSet<string> { "CPE BASS GUITAR" }) is { Removed.Count: 0, Kept: ["CPE BASS GUITAR"] } && File.Exists(Path.Combine(dir, "CPE BASS GUITAR.xml")), "a preset that another macro uses is kept");
+    var bassOff = bass with { Enabled = false };
+    Check(PlePresets.RemoveOld(dir, [bassOff, gtr], inUse: new HashSet<string> { "CPE BASS GUITAR" }) is { Removed.Count: 0, Kept: ["CPE BASS GUITAR"] } && File.Exists(Path.Combine(dir, "CPE BASS GUITAR.xml")), "a preset that another macro uses is kept");
     File.WriteAllText(Path.Combine(dir, "CPE OFF.xml"), "someone else's"); File.WriteAllText(Path.Combine(dir, "Mine.xml"), "mine");
-    var w3 = PlePresets.Write(dir, [bass with { Enabled = false }, gtr with { Keywords = "Gtr" }, off], known);
-    Check(w3.Removed.SequenceEqual(["CPE BASS GUITAR"]) && w3.Updated.SequenceEqual(["CPE GTR"]) && File.Exists(Path.Combine(dir, "CPE OFF.xml")) && File.Exists(Path.Combine(dir, "Mine.xml")), "removes only its own presets");
+    var w3 = PlePresets.Write(dir, [bassOff, gtr with { Keywords = "Gtr" }, off], known);
+    Check(PlePresets.RemoveOld(dir, [bassOff, gtr, off]).Removed.SequenceEqual(["CPE BASS GUITAR"]) && w3.Updated.SequenceEqual(["CPE GTR"]) && File.Exists(Path.Combine(dir, "CPE OFF.xml")) && File.Exists(Path.Combine(dir, "Mine.xml")), "removes only its own presets");
     Check(PlePresets.Write(dir, [off with { Enabled = true }], known) is { NotOurs.Count: 1, New.Count: 0 } && File.ReadAllText(Path.Combine(dir, "CPE OFF.xml")) == "someone else's", "does not overwrite a preset of someone else");
-    Check(PlePresets.Write(dir, [gtr], new HashSet<string>()) is { Removed.Count: 0 } && File.Exists(Path.Combine(dir, "CPE GTR.xml")), "presets of colors that are not open stay");
+    Check(PlePresets.Write(dir, [gtr], new HashSet<string>()) is { New.Count: 0, Updated.Count: 0 } && PlePresets.RemoveOld(dir, [gtr]).Removed.Count == 0 && File.Exists(Path.Combine(dir, "CPE GTR.xml")), "presets of colors that are not open stay");
+    string gtrFile = File.ReadAllText(Path.Combine(dir, "CPE GTR.xml"));
+    Check(PlePresets.Write(dir, [gtr with { Keywords = "Other" }], known, inUse: new HashSet<string> { "CPE GTR" }) is { Locked: ["CPE GTR"], Updated.Count: 0 } && File.ReadAllText(Path.Combine(dir, "CPE GTR.xml")) == gtrFile, "a preset of another macro is never changed");
+
+    // every macro has its own presets
+    Check(PlePresets.CodeOf("CPE DRUM (K7QF)") == "K7QF" && new[] { "CPE DRUM", "CPE STRINGS (ORCH)", "CPE A (2)", "CPE K7QF", "CPE A (1234)", "CPE A(K7QF)" }.All(x => PlePresets.CodeOf(x) == null), "what is a code and what is not");
+    for (int i = 0; i < 500; i++) { string c = PlePresets.CodeFor("f", "M", [], []); if (PlePresets.CodeOf($"CPE A ({c})") != c) { Check(false, "new code " + c); break; } }
+    MacroUse U(string f, string m, params string[] s) => new(f, m, [.. s]);
+    var one = U("16", "One", "CPE A (AB23)", "CPE B (AB23)");
+    string Code(params MacroUse[] all) => PlePresets.CodeFor("16", "One", all, []);
+    Check(Code(one, U("16", "Two", "CPE A (CD45)")) == "AB23", "a macro keeps its code");
+    Check(Code(one, U("16", "Copy of One", "CPE A (AB23)")) != "AB23" && Code(one, U("15", "One", "CPE A (AB23)")) != "AB23", "a new code when a copy of the macro or another version uses the presets");
+    Check(PlePresets.CodeOf($"x ({Code(U("16", "One", "CPE A", "CPE B"))})") != null && Code(U("16", "One", "CPE A (AB23)", "CPE B (CD45)")) is not ("AB23" or "CD45") && Code(U("16", "Two", "CPE A (AB23)")) != "AB23", "a new code for a macro without a code of its own");
+
+    string setDir = Path.Combine(tmp, "setDir");
+    var both = new HashSet<string> { "BASS GUITAR", "GTR" };
+    TrackRule[] rules = [bass, gtr];
+    string Make(string code, TrackRule[] r, IReadOnlySet<string> inMacro) { var n = PlePresets.FileNames(r.Select(x => x.Color), code, inMacro); PlePresets.Write(setDir, r, known, n); return n["GTR"]; }
+    string Gtr(string code) => File.ReadAllText(Path.Combine(setDir, $"CPE GTR ({code}).xml"));
+    Make("AB23", rules, both); string first = Gtr("AB23");
+    Make("CD45", [bass, gtr with { Keywords = "Changed" }], both);
+    Check(Gtr("AB23") == first && Gtr("CD45") != first && Directory.GetFiles(setDir).Length == 4, "a change for a new macro leaves the presets of the old macro alone");
+    Check(Make("CD45", rules, new HashSet<string> { "BASS GUITAR" }) == "CPE GTR" && File.Exists(Path.Combine(setDir, "CPE GTR.xml")), "a preset outside the macro has no code");
+    Check(PlePresets.RemoveOld(setDir, rules, "CD45", ["CPE BASS GUITAR (CD45)"]).Removed.SequenceEqual(["CPE GTR (CD45)"]) && Gtr("AB23") == first && File.Exists(Path.Combine(setDir, "CPE GTR.xml")), "a preset that leaves the macro is removed, only from that macro");
+    File.WriteAllText(Path.Combine(setDir, "CPE X (AB23).xml"), "someone else's");
+    var found = PlePresets.Sets(setDir, [("CPE BASS GUITAR (AB23)", "One"), ("CPE GTR (AB23)", "One"), ("CPE GTR (AB23)", "One")]);
+    Check(found is [{ Code: null, Presets: ["CPE GTR"], UsedBy.Count: 0 }, { Code: "CD45", Presets.Count: 1, UsedBy.Count: 0 }, { Code: "AB23", Presets.Count: 2, UsedBy: ["One"] }], "clean up: which presets are used");
+    Check(PlePresets.Sets(setDir, [("CPE GTR (AB23)", "One")]) is [_, { Code: "AB23", Presets: ["CPE BASS GUITAR (AB23)"], UsedBy.Count: 0 }, _, { Code: "AB23", UsedBy: ["One"] }], "clean up: a part of the presets of a macro");
 
     Check(PlePresets.Clashes(bass, [bass, gtr]) is [{ Word: "Bass Guitar", OtherWord: "Guitar", Mutual: false }] && PlePresets.Clashes(gtr, [bass, gtr]).Count == 0, "the more specific rule is the one that clashes");
     Check(PlePresets.Clashes(bass, [gtr with { Apply = Kinds.Group }]).Count == 0 && PlePresets.Clashes(bass, [gtr with { Apply = Kinds.All }]).Count == 1, "clash only for the same kind of channel");
@@ -127,6 +155,7 @@ Check(ColorMath.FromHsv(new(120, 1, 1)) == 0xFF00FF00, "hsv green");
     string none = head + "   </list>\r\n</KeyCommands>\r\n", empty = head + "   </list>\r\n   <list name=\"Macros\" type=\"list\"/>\r\n</KeyCommands>\r\n";
     foreach (var (t, what) in new[] { (none, "no list"), (empty, "empty list") })
         Check(Macros.Read(Macros.Write(t, "M & <1>", ["CPE A", "CPE B"])) is [{ Name: "M & <1>", Steps: ["CPE A", "CPE B"] }], $"first macro, {what}");
+    Check(Macros.WithKey(none.Replace("         </list>", "            <item>\r\n               <string name=\"Name\" value=\"CPE A\"/>\r\n               <string name=\"Key\" value=\"F9\"/>\r\n            </item>\r\n            <item>\r\n               <string name=\"Name\" value=\"CPE B\"/>\r\n            </item>\r\n         </list>")) is ["CPE A"], "presets with their own key command");
     Throws<InvalidDataException>(() => Macros.Write("<Other></Other>", "M", ["CPE A"]), "another file is refused");
 
     string real = args.Length > 0 ? Path.Combine(args[0], Macros.FileName) : "";
@@ -246,6 +275,21 @@ foreach (var src in args)
         string? kd = wk.SaveMacro("Macro of the test", ["CPE A"]);
         Check(kd != null && kd.StartsWith(Path.Combine(kdir, "CPE Backups", "Key Commands")) && File.ReadAllBytes(Path.Combine(kd, Macros.FileName)).SequenceEqual(kb) && wk.ReadMacros()[^1].Name == "Macro of the test", "backup of the key commands");
         Check(wk.SaveMacro("Macro of the test", ["CPE A"]) == null && Directory.GetDirectories(Path.Combine(wk.BackupRoot!, "Key Commands")).Length == 1, "no change, no backup");
+
+        // all versions count, and removed presets can be put back
+        string root = Path.Combine(tmp, "versions " + Guid.NewGuid().ToString("N")), v15 = Path.Combine(root, "Cubase 15_64"), pf = Path.Combine(root, "CPE");
+        Directory.CreateDirectory(v15); File.WriteAllText(Path.Combine(v15, Macros.FileName), Macros.Write(File.ReadAllText(Path.Combine(src, Macros.FileName)), "Old", ["CPE A (AB23)"]));
+        string copy = Path.Combine(root, "Cubase 15_64 - Copy"); Directory.CreateDirectory(copy); File.WriteAllText(Path.Combine(copy, Macros.FileName), Macros.Write(File.ReadAllText(Path.Combine(src, Macros.FileName)), "Copy", ["CPE B (CD45)"]));
+        wk.VersionsRoot = root;
+        PlePresets.Write(pf, [new("A", true, "a"), new("B", true, "b")], new HashSet<string> { "A", "B" }, new Dictionary<string, string> { ["A"] = "CPE A (AB23)", ["B"] = "CPE B (CD45)" });
+        var ps = wk.PresetSets(pf, wk.ReadAllUses());
+        Check(ps is [{ Code: "CD45", UsedBy.Count: 0 }, { Code: "AB23", UsedBy: ["Old (Cubase 15)"] }], "a macro in another version of Cubase counts");
+        string bText = File.ReadAllText(Path.Combine(pf, "CPE B (CD45).xml")), pd = wk.RemovePresets(pf, ps[0].Presets);
+        Check(PlePresets.Existing(pf) is ["CPE A (AB23)"] && pd.StartsWith(Path.Combine(kdir, "CPE Backups", "PLE Presets")) && File.ReadAllText(Path.Combine(pd, "CPE B (CD45).xml")) == bText, "clean up makes a backup first");
+        wk.BackupLocation = blocked;
+        Throws<IOException>(() => wk.RemovePresets(pf, ["CPE A (AB23)"]), "no clean up without a backup"); Check(PlePresets.Existing(pf).Count == 1, "nothing removed without a backup");
+        File.WriteAllText(Path.Combine(v15, Macros.FileName), "<broken");
+        Check(wk.ReadAllUses() is { Unreadable.Count: 1 } u && u.Macros.Count > 0, "unreadable file of another version is reported");
     }
 
     // our writer produces exactly Cubase's own formatting: change every set, change it back, compare bytes

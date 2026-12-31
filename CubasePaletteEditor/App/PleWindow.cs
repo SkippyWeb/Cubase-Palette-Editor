@@ -18,6 +18,7 @@ public sealed class PleWindow : Window
     private readonly Func<(string Name, bool Sure)?> _running;
     private readonly IReadOnlySet<string> _known;
     private readonly List<string> _order;
+    private readonly Func<string?> _anyRunning;
     private readonly HashSet<string> _macros = []; // the names of the macros that Cubase has now
     private readonly List<(string Color, TextBlock Note)> _notes = [];
     private readonly TextBox _macro = new() { Width = 300, MaxLength = 80 }, _try = new() { Width = 300 };
@@ -27,16 +28,16 @@ public sealed class PleWindow : Window
     private readonly Button _make = new() { IsDefault = true, MinWidth = 130 };
 
     /// <summary>Colors: every named color in the open palettes, in the order in which to show them.</summary>
-    public PleWindow(Window owner, RuleBook book, IReadOnlyList<ColorEntry> colors, Workspace ws, Func<(string Name, bool Sure)?> running)
+    public PleWindow(Window owner, RuleBook book, IReadOnlyList<ColorEntry> colors, Workspace ws, Func<(string Name, bool Sure)?> running, Func<string?> anyRunning)
     {
         Paper.Use(this);
-        _book = book; _ws = ws; _running = running; _known = colors.Select(c => c.Name).ToHashSet();
+        _book = book; _ws = ws; _running = running; _anyRunning = anyRunning; _known = colors.Select(c => c.Name).ToHashSet();
         Owner = owner; Title = "PLE presets"; Width = 980; Height = 700; MinWidth = 920; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
 
         var top = new StackPanel { Margin = new(0, 0, 0, 8) };
         top.Children.Add(new TextBlock { Text = "Presets for the Project Logical Editor", FontSize = 18, FontWeight = FontWeights.SemiBold });
-        top.Children.Add(new TextBlock { Text = "Each preset gives its color to the tracks that have one of the keywords in their name. The macro runs the presets one after the other.", Foreground = Paper.Dim, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new(0, 6, 0, 0) });
+        top.Children.Add(new TextBlock { Text = "Each preset gives its color to the tracks that have one of the keywords in their name. The macro runs the presets one after the other. Every macro has its own presets, so a change here does not affect your other macros.", Foreground = Paper.Dim, TextWrapping = TextWrapping.Wrap, LineHeight = 19, Margin = new(0, 6, 0, 0) });
 
         var rows = new StackPanel();
         var on = book.All.Where(r => r.Enabled).ToDictionary(r => r.Color);
@@ -65,7 +66,11 @@ public sealed class PleWindow : Window
         var foot = new DockPanel { Margin = new(0, 16, 0, 0) };
         var close = new Button { Content = "Close", IsCancel = true, MinWidth = 90, Margin = new(8, 0, 0, 0) };
         DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(_make, Dock.Right);
-        foot.Children.Add(close); foot.Children.Add(_make); foot.Children.Add(_count);
+        var clean = new Button { Content = "Clean up presets", MinWidth = 130, IsEnabled = ws.DefaultsPath != null, ToolTip = "Shows which presets are used by a macro, and removes presets you no longer need" };
+        DockPanel.SetDock(clean, Dock.Left);
+        clean.Click += (_, _) => CleanUp();
+        _count.Margin = new(16, 0, 0, 0);
+        foot.Children.Add(close); foot.Children.Add(_make); foot.Children.Add(clean); foot.Children.Add(_count);
         bottom.Children.Add(foot);
 
         var all = new DockPanel { Margin = new(24, 20, 24, 20) };
@@ -158,7 +163,7 @@ public sealed class PleWindow : Window
         _macroInfo.Text = !can ? "To make a macro, open Defaults.xml from the settings folder of Cubase."
             : _book.MacroName == "" ? "Without a name, no macro is made."
             : macro.Count == 0 ? "No preset is ticked for the macro."
-            : (_macros.Contains(_book.MacroName) ? "Updates this macro" : "Adds a new macro") + $" with {macro.Count} preset{(macro.Count == 1 ? "" : "s")}. Other macros stay.";
+            : (_macros.Contains(_book.MacroName) ? "Updates this macro and its" : "Adds a new macro with its own") + $" {macro.Count} preset{(macro.Count == 1 ? "" : "s")}. Other macros do not change.";
         _macroInfo.Foreground = can && hasMacro ? Paper.Dim : Paper.Warn;
         _macro.IsEnabled = can;
 
@@ -178,66 +183,85 @@ public sealed class PleWindow : Window
 
     private void Make()
     {
-        var all = _book.All.ToList();
-        var names = PlePresets.FileNames(all.Select(r => r.Color));
-        var steps = InMacro(Ready()).Select(r => names[r.Color]).ToList();
-        PlePresets.Result r;
+        string name = _book.MacroName;
+        PlePresets.Result? r = null;
+        bool saved = false;
+        var t = new List<string>();
         try
         {
             _book.Save();
-            if (_ws.KeyCommandsPath != null) _ws.MacroChanges(_book.MacroName, steps); // a name that cannot be used stops here, before anything is written
             if (!Directory.Exists(Path.GetDirectoryName(Path.GetDirectoryName(PresetRoot))))
                 throw new IOException($"The folder of Cubase was not found:\n{Path.GetDirectoryName(Path.GetDirectoryName(PresetRoot))}\n\nStart Cubase once and try again.");
-            // A preset that is taken out can still be a step of another macro.
-            var inUse = _ws.ReadMacros().Where(m => m.Name != _book.MacroName || steps.Count == 0).SelectMany(m => m.Steps).ToHashSet();
-            r = PlePresets.Write(Folder, all, _known, inUse);
+            var all = _book.All.ToList();
+            var macro = _ws.KeyCommandsPath == null || name == "" ? [] : InMacro(Ready());
+            var uses = _ws.ReadAllUses().Macros;
+            string? code = macro.Count == 0 ? null : PlePresets.CodeFor(_ws.KeyCommandsPath!, name, uses, PlePresets.Existing(Folder));
+            var names = PlePresets.FileNames(all.Select(x => x.Color), code, macro.Select(x => x.Color).ToHashSet());
+            var steps = macro.Select(x => names[x.Color]).ToList();
+            // Everything that is asked or refused comes first, before anything is written.
+            bool change = macro.Count > 0 && _ws.MacroChanges(name, steps), isNew = !uses.Any(m => m.File == _ws.KeyCommandsPath && m.Name == name);
+            if (change && !CubaseClosed("Nothing has been made yet.")) return;
+
+            var before = uses.Find(m => m.File == _ws.KeyCommandsPath && m.Name == name)?.Steps ?? [];
+            var inUse = uses.Where(m => macro.Count == 0 || m.File != _ws.KeyCommandsPath || m.Name != name).SelectMany(m => m.Steps).ToHashSet();
+            r = PlePresets.Write(Folder, all, _known, names, inUse);
+            steps = steps.Except(r.NotOurs).ToList();
+            string? backup = macro.Count == 0 ? null : _ws.SaveMacro(name, steps);
+            saved = true;
+            var (removed, kept) = PlePresets.RemoveOld(Folder, all, code, steps, inUse);
+
+            if (r.New.Count > 0) t.Add($"New: {List(r.New)}.");
+            if (r.Updated.Count > 0) t.Add($"Changed: {List(r.Updated)}.");
+            if (r.Unchanged > 0) t.Add($"Already up to date: {r.Unchanged}.");
+            if (removed.Count > 0) t.Add($"Removed: {List(removed)}.");
+            if (kept.Count > 0) t.Add($"Switched off, but not removed because another macro uses them: {List(kept)}.");
+            if (r.Locked.Count > 0) t.Add($"Not changed, because another macro uses these presets: {List(r.Locked)}. Give your macro a name and tick \"In macro\" for these colors to get separate presets.");
+            if (r.NotOurs.Count > 0) t.Add($"Not replaced, because these presets were not made by this app: {List(r.NotOurs)}.");
+            if (t.Count == 0) t.Add("There was no preset to make or change.");
+            if (macro.Count > 0)
+            {
+                t.Add($"The macro \"{name}\" {(backup == null ? "already had the right presets" : isNew ? "was added" : "was updated")} and runs {steps.Count} preset{(steps.Count == 1 ? "" : "s")}. The code of this macro is {code}: its presets have that code at the end of their name.");
+                if (before.Any(b => PlePresets.CodeOf(b) != code)) t.Add("The presets that this macro used before are still in the folder. If no macro uses them, you can remove them with \"Clean up presets\".");
+                if (backup != null) t.Add($"A backup of your key commands is in:\n{backup}");
+            }
         }
-        catch (Exception x) when (Expected(x)) { Ask.Show(this, "The presets could not be made", x.Message, "OK", "Close"); return; }
+        catch (Exception x) when (Expected(x))
+        {
+            // New presets of a macro that was not made would only be in the way.
+            if (!saved) foreach (string n in r?.New.Where(n => PlePresets.CodeOf(n) != null) ?? []) try { File.Delete(Path.Combine(Folder, n + ".xml")); } catch (Exception y) when (Expected(y)) { }
+            Ask.Show(this, "The presets could not be made", x.Message, "OK", "Close");
+            return;
+        }
+        finally { ReadMacroNames(); Check(); }
+
+        if (r.New.Count + r.Updated.Count > 0) t.Add("If Cubase is running, restart it to see the presets.");
+        if (!Directory.Exists(Folder)) Ask.Show(this, "PLE presets", string.Join("\n\n", t), "OK", "Close");
+        else if (Ask.Info(this, "PLE presets", string.Join("\n\n", t), "Open folder")) OpenFolder();
 
         static string List(IReadOnlyList<string> l) => string.Join(", ", l.Take(8).Select(n => n.Replace(' ', '\u00A0'))) + (l.Count > 8 ? $" and {l.Count - 8} more" : "");
-        var t = new List<string>();
-        if (r.New.Count > 0) t.Add($"New: {List(r.New)}.");
-        if (r.Updated.Count > 0) t.Add($"Changed: {List(r.Updated)}.");
-        if (r.Unchanged > 0) t.Add($"Already up to date: {r.Unchanged}.");
-        if (r.Removed.Count > 0) t.Add($"Removed: {List(r.Removed)}. If another version of Cubase has a macro with them, remove them there too.");
-        if (r.Kept.Count > 0) t.Add($"Switched off, but not removed because another macro uses them: {List(r.Kept)}.");
-        if (r.NotOurs.Count > 0) t.Add($"Not replaced, because these presets were not made by this app: {List(r.NotOurs)}.");
-        if (t.Count == 0) t.Add("There was no preset to make or change.");
-        if (_ws.KeyCommandsPath != null) t.Add(MakeMacro(steps.Except(r.NotOurs).ToList()));
-        if (r.New.Count + r.Updated.Count > 0) t.Add("If Cubase is running, restart it to see the presets.");
-        t.RemoveAll(x => x == "");
-        if (!Directory.Exists(Folder)) Ask.Show(this, "PLE presets", string.Join("\n\n", t), "OK", "Close");
-        else if (Ask.Info(this, "PLE presets", string.Join("\n\n", t), "Open folder"))
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Folder) { UseShellExecute = true });
     }
 
-    /// <summary>Returns what to tell the user.</summary>
-    private string MakeMacro(IReadOnlyList<string> steps)
+    internal static void OpenFolder() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Folder) { UseShellExecute = true });
+
+    /// <summary>Cubase would overwrite the macro when it closes.</summary>
+    private bool CubaseClosed(string state)
     {
-        string name = _book.MacroName;
-        if (name == "" || steps.Count == 0) return "";
-        bool isNew = !_macros.Contains(name);
-        try
+        while (_running() is { } run)
         {
-            if (_ws.MacroChanges(name, steps))
-            {
-                while (_running() is { } run)
-                {
-                    if (!run.Sure)
-                    {
-                        if (Ask.Show(this, $"{run.Name} is running", "The presets are ready. If this Cubase uses the opened files, it will overwrite the macro when it closes. In that case, close Cubase first.", "Continue anyway", "Skip the macro") < 0) return "The macro was not changed.";
-                        break;
-                    }
-                    if (Ask.Show(this, $"Close {run.Name} for the macro", $"The presets are ready, but the macro is not. {run.Name} keeps its macros and key commands in memory and may write them back when it closes, so a macro that is added now could be lost.\n\nClose {run.Name}, wait a few seconds until it has really stopped, and then click Try again.", "Try again", "Skip the macro") < 0)
-                        return $"The macro was not changed. To do that later, close {run.Name} and click the button again.";
-                }
-                string? backup = _ws.SaveMacro(name, steps);
-                ReadMacroNames(); Check();
-                string kept = backup == null ? "" : $" A backup of your key commands is in:\n{backup}";
-                return $"The macro \"{name}\" was {(isNew ? "added" : "updated")} and runs {steps.Count} preset{(steps.Count == 1 ? "" : "s")}.{kept}";
-            }
-            return $"The macro \"{name}\" was already up to date.";
+            if (!run.Sure) return Ask.Show(this, $"{run.Name} is running", $"{state} If this Cubase uses the opened files, it will overwrite the macro when it closes. In that case, close Cubase first.", "Continue anyway", "Cancel") >= 0;
+            if (Ask.Show(this, $"Close {run.Name} for the macro", $"{state} {run.Name} keeps its macros and key commands in memory and may write them back when it closes, so a macro that is added now could be lost.\n\nClose {run.Name}, wait a few seconds until it has really stopped, and then click Try again.", "Try again", "Cancel") < 0) return false;
         }
-        catch (Exception x) when (Expected(x)) { return $"The macro could not be made. {x.Message}"; }
+        return true;
+    }
+
+    private void CleanUp()
+    {
+        while (_anyRunning() is { } run)
+            if (Ask.Show(this, $"Close {run} first", $"{run} may still have macros in memory that are not in its files yet. A preset could then look unused while a macro needs it.\n\nClose {run}, wait a few seconds until it has really stopped, and then click Try again.", "Try again", "Cancel") < 0) return;
+        var ready = Ready();
+        var names = PlePresets.FileNames(_book.All.Select(r => r.Color));
+        var separate = (_book.MacroName == "" ? ready : ready.Where(r => !r.InMacro)).Select(r => names[r.Color]).ToHashSet();
+        try { new CleanUpWindow(this, _ws, Folder, separate).ShowDialog(); }
+        catch (Exception x) when (Expected(x)) { Ask.Show(this, "The presets could not be checked", x.Message, "OK", "Close"); }
     }
 }

@@ -35,7 +35,7 @@ public sealed class AboutWindow : Window
         TextBlock.SetTextAlignment(s, TextAlignment.Center);
         s.Children.Add(Paper.Icon());
         s.Children.Add(new TextBlock { Text = "Cubase Palette Editor (CPE)", FontSize = 20, FontWeight = FontWeights.SemiBold });
-        s.Children.Add(new TextBlock { Text = "Version 1.2, 29 December 26", Margin = new(0, 10, 0, 0) });
+        s.Children.Add(new TextBlock { Text = "Version 1.2.1, 31 December 26", Margin = new(0, 10, 0, 0) });
         s.Children.Add(new TextBlock { Text = "Made with C#, WPF and .NET 10", FontSize = 11.5, Foreground = Ui.Brush(0xFF5B6470), Margin = new(0, 2, 0, 0) });
         TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new(0, 14, 0, 0) };
         s.Children.Add(new TextBlock(Link("www.skippystudio.nl", "https://www.skippystudio.nl")) { Margin = new(0, 8, 0, 0) });
@@ -168,16 +168,21 @@ public sealed class HelpWindow : Window
             # Make the presets and the macro
             Click PLE at the top. You see all colors with a preset, and you can change everything here too. Type a track name to see which color it would get. Choose a name for the macro, or leave the name empty if you do not want one. Then click Create presets and macro.
             - Where they go :: Documents\Steinberg\Cubase\User Presets\Project Logical Editor\CPE. Your own presets in other folders are never changed.
-            - If you turn a color off :: Create presets also removes the preset that was made for it. A preset that another macro still uses is kept.
+            - If you turn a color off :: The next time you create the presets of a macro, the preset for that color is removed from it. Other macros keep theirs.
             - If you change such a preset in Cubase :: Create presets replaces it again. Save it under another name to keep it.
-            - The macro :: This app puts it in Key Commands.xml, next to Defaults.xml, after making a backup of that file. Cubase must be closed for this. With a new name, a macro is added and your older macros stay. With the name of a macro that this app made before, that macro is updated and keeps its key command. The PLE window tells you which of the two will happen. To remove a macro you no longer need, use the Key Commands window in Cubase.
-            - Several macros :: Older macros keep their list of presets, but they run those presets as they are now. If you change the keywords or track types of a color, that counts for every macro with that preset.
+            - The macro :: This app puts it in Key Commands.xml, next to Defaults.xml, after making a backup of that file. Cubase must be closed for this. With a new name, a macro is added. With the name of a macro that this app made before, that macro and its presets are updated, and it keeps its key command. The PLE window tells you which of the two will happen. To remove a macro you no longer need, use the Key Commands window in Cubase.
+            - Several macros :: Every macro has its own presets. Their names end with the code of that macro, for example CPE DRUM (K7QF). If you change keywords or track types and make a macro with a new name, your older macros keep working as they did. A preset that is not in the macro has no code.
+            - Macros from version 1.2 :: Their presets have no code. They keep working. If you update such a macro, it gets its own presets with a code.
+            # Clean up presets
+            If you remove a macro in Cubase, its presets stay. Click PLE and then Clean up presets to see which presets are used, and by which macro. Tick the presets you no longer need and click Remove ticked presets. Close Cubase first.
+            - What you can remove :: Only presets of this app that no macro and no key command uses, in any Cubase version on this computer. Presets that you made yourself are not in the list.
+            - Putting them back :: The app first copies them to "CPE Backups", subfolder PLE Presets. To put them back, copy them to the folder CPE mentioned above and restart Cubase.
             # Use them in Cubase
             Start Cubase, or restart it if it was running. The macro is in Edit > Macros. In the Key Commands window you can give it a key command. The separate presets are in Project > Project Logical Editor, in the folder CPE.
             If a track matches two presets, the one that runs last decides the color. When one keyword is part of another, such as Bass and Bass Guitar, the macro runs the longer one later. The PLE window shows such cases, and tells you when you have to choose other keywords.
             """),
         ("Saving and backups", """
-            Every save to Cubase first copies the old files to a new folder in "CPE Backups", next to Defaults.xml. The subfolder Palettes holds Defaults.xml and RAMPresets.xml. The subfolder Key Commands holds Key Commands.xml, which is copied before a macro is added or changed. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is. Backups from version 1.1 and earlier are in the folder "Palette Backups" and stay there.
+            Every save to Cubase first copies the old files to a new folder in "CPE Backups", next to Defaults.xml. The subfolder Palettes holds Defaults.xml and RAMPresets.xml. The subfolder Key Commands holds Key Commands.xml, which is copied before a macro is added or changed. The subfolder PLE Presets holds presets that you removed with Clean up presets. You can choose another location in Options. Each backup has its date and time as name. A message tells you where it is. Backups from version 1.1 and earlier are in the folder "Palette Backups" and stay there.
             To go back: close Cubase, click Backups, open Palettes and then the folder you want. Copy its Defaults.xml to the Cubase settings folder, and its RAMPresets.xml, if there is one, to the Presets folder inside it. To go back to earlier macros and key commands, open Key Commands instead and copy the file Key Commands.xml to the Cubase settings folder.
             If Cubase changes the palettes in its files while this app is open, the app shows the new situation as soon as you return to it. Unsaved changes are kept.
             Undo works until you save. After saving, use the backups.
