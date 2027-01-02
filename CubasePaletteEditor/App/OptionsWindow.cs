@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -6,7 +7,7 @@ using PaletteEditor.Core;
 
 namespace PaletteEditor;
 
-/// <summary>Backup location, the look of new dividers, and the settings for PLE presets. Nothing changes until Save options is clicked.</summary>
+/// <summary>The opened files, backup location, the look of new dividers, and the settings for PLE presets. Nothing changes until Save options is clicked.</summary>
 public sealed class OptionsWindow : Window
 {
     private readonly string _default; // the folder next to the opened Defaults.xml; empty when no file is open
@@ -16,6 +17,7 @@ public sealed class OptionsWindow : Window
     private readonly Border _swatch = new() { Width = 76, Height = 22, CornerRadius = new(4), BorderThickness = new(1), BorderBrush = Paper.Line };
     private readonly TextBlock _sample = new() { Margin = new(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }, _error = new() { Foreground = Paper.Warn, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _ok = new() { Content = "Save options", IsDefault = true, MinWidth = 120 };
+    private readonly CheckBox _updates = new() { Content = "Tell me when there is a new version", MinHeight = 0 };
     private readonly KindList _kinds = new(" by default", 4);
     private readonly TextBlock _count = new() { TextWrapping = TextWrapping.Wrap, Margin = new(0, 0, 0, 8) };
     private readonly List<(Button Button, Func<TrackRule, TrackRule> Change)> _resets = [];
@@ -28,7 +30,7 @@ public sealed class OptionsWindow : Window
     public List<TrackRule> Rules { get; private set; }
     public bool RulesChanged => !Rules.SequenceEqual(_before);
 
-    public OptionsWindow(Window owner, Options now, string? defaultFolder, IEnumerable<TrackRule> rules)
+    public OptionsWindow(Window owner, Options now, string? defaultFolder, IEnumerable<TrackRule> rules, string? defaultsPath, string? presetsPath)
     {
         _default = defaultFolder ?? "";
         Result = now; _color = now.DividerColor; _before = rules.ToList(); Rules = _before;
@@ -47,6 +49,15 @@ public sealed class OptionsWindow : Window
             body.Margin = new(16, 14, 16, 16); all.Children.Add(body);
             return new Border { Background = Paper.Back, BorderBrush = Paper.Line, BorderThickness = new(1), CornerRadius = new(8), Child = all };
         }
+
+        var files = new StackPanel();
+        string? home = Path.GetDirectoryName(defaultsPath);
+        var openHome = new Button { Content = "Open folder", Margin = new(8, 0, 0, 0), IsEnabled = home != null }; DockPanel.SetDock(openHome, Dock.Right);
+        openHome.Click += (_, _) => OpenFolder(home!);
+        var location = new TextBox { Text = home ?? "No file open", IsReadOnly = true, Background = Paper.Side, ToolTip = home };
+        AutomationProperties.SetName(location, "Location of the Cubase files"); AutomationProperties.SetName(openHome, "Open the folder with the Cubase files");
+        var fileRow = new DockPanel(); fileRow.Children.Add(openHome); fileRow.Children.Add(location); files.Children.Add(fileRow);
+        files.Children.Add(Note(home == null ? "Click Open in the main window to open your Cubase palettes." : "Open now: " + Path.GetFileName(defaultsPath) + (presetsPath == null ? "" : " and " + Path.GetRelativePath(home, presetsPath)) + ". To open another Cubase version, click Open in the main window."));
 
         var backup = new StackPanel();
         var browse = new Button { Content = "Browse…", Margin = new(8, 0, 0, 0) }; DockPanel.SetDock(browse, Dock.Right); DockPanel.SetDock(_useDefault, Dock.Right);
@@ -85,11 +96,16 @@ public sealed class OptionsWindow : Window
         Reset("Use the track types ticked above for all colors", "Replaces \"Apply to these tracks\" of every color", r => _kinds.Value == Kinds.None ? r : r with { Apply = _kinds.Value });
         ple.Children.Add(Note("Your choice counts after you click Save options. To change the presets and the macro in Cubase as well, then click PLE and create them again."));
 
+        var news = new StackPanel();
+        news.Children.Add(_updates);
+        news.Children.Add(Note("Once a day, CPE asks GitHub for the latest version number. No data about your palettes or Cubase is sent."));
+
         var grid = new Grid { Margin = new(20, 18, 20, 0) };
         grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) }); grid.ColumnDefinitions.Add(new() { Width = new(14) }); grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new() { Height = GridLength.Auto }); grid.RowDefinitions.Add(new() { Height = new(14) }); grid.RowDefinitions.Add(new() { Height = GridLength.Auto });
-        void Put(Border card, int r, int c, int span) { Grid.SetRow(card, r); Grid.SetColumn(card, c); Grid.SetColumnSpan(card, span); grid.Children.Add(card); }
-        Put(Card("Backups", backup), 0, 0, 3); Put(Card("Section dividers", div), 2, 0, 1); Put(Card("PLE presets", ple), 2, 2, 1);
+        for (int i = 0; i < 4; i++) { grid.RowDefinitions.Add(new() { Height = GridLength.Auto }); grid.RowDefinitions.Add(new() { Height = new(i < 3 ? 14 : 0) }); }
+        void Put(Border card, int r, int c, int span, int rows = 1) { Grid.SetRow(card, r); Grid.SetRowSpan(card, rows); Grid.SetColumn(card, c); Grid.SetColumnSpan(card, span); grid.Children.Add(card); }
+        Put(Card("Cubase files", files), 0, 0, 3); Put(Card("Backups", backup), 2, 0, 3);
+        Put(Card("Section dividers", div), 4, 0, 1); Put(Card("New versions", news), 6, 0, 1); Put(Card("PLE presets", ple), 4, 2, 1, 3);
 
         var foot = new DockPanel { Margin = new(20, 14, 20, 18) };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 90, Margin = new(8, 0, 0, 0) };
@@ -99,7 +115,7 @@ public sealed class OptionsWindow : Window
         s.Children.Add(foot); s.Children.Add(new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Content = s;
 
-        _folder.Text = now.BackupFolder ?? _default; _text.Text = now.DividerText; _kinds.Value = now.TrackKinds;
+        _folder.Text = now.BackupFolder ?? _default; _text.Text = now.DividerText; _kinds.Value = now.TrackKinds; _updates.IsChecked = now.CheckUpdates;
         _kinds.Changed += Refresh;
         _folder.TextChanged += (_, _) => Refresh();
         _useDefault.Click += (_, _) => _folder.Text = _default;
@@ -111,6 +127,12 @@ public sealed class OptionsWindow : Window
         reset.Click += (_, _) => { _text.Text = ColorEntry.DefaultDividerText; Set(ColorEntry.DefaultDividerColor, true, true); };
         _ok.Click += (_, _) => Accept();
         Set(_color, true, true);
+    }
+
+    private void OpenFolder(string path)
+    {
+        if (Directory.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        else { _error.Text = "This folder cannot be found."; _error.Visibility = Visibility.Visible; }
     }
 
     private void Browse()
@@ -164,7 +186,7 @@ public sealed class OptionsWindow : Window
                 return;
             }
         }
-        Result = new Options(folder, CubaseXml.Clean(_text.Text.Trim()), _color, _kinds.Value);
+        Result = new Options(folder, CubaseXml.Clean(_text.Text.Trim()), _color, _kinds.Value, _updates.IsChecked == true);
         DialogResult = true;
     }
 }

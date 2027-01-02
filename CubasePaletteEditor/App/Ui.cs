@@ -11,6 +11,7 @@ public static class Ui
 {
     /// <summary>The Documents folder. CPE_DOCUMENTS puts another folder in its place, so tests stay away from the real files.</summary>
     public static readonly string Documents = Environment.GetEnvironmentVariable("CPE_DOCUMENTS") is { Length: > 0 } d ? d : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    public static readonly Version Version = Updates.Parse(typeof(Ui).Assembly.GetName().Version!.ToString())!;
     public static Color Media(uint c) => Color.FromRgb(ColorMath.R(c), ColorMath.G(c), ColorMath.B(c));
     public static Brush Brush(uint c) { var b = new SolidColorBrush(Media(c)); b.Freeze(); return b; }
     public static Brush Res(string key) => (Brush)Application.Current.Resources[key];
@@ -84,7 +85,7 @@ public sealed class PaletteRow(Palette p, bool changed, bool factory)
     public Brush Edge => p.IsActive ? Ui.Res("Live") : Brushes.Transparent;
     public FontWeight Weight => p.IsActive ? FontWeights.SemiBold : FontWeights.Normal;
     public string Sub => (p.IsBuiltIn ? $"Cubase's own set, {(factory ? "factory colors" : "edited")} · " : "") + $"{p.Colors.Count} color{(p.Colors.Count == 1 ? "" : "s")}{(changed ? " · changed" : "")}";
-    public string Group => p.IsLibrary ? "My library" : "Available in Cubase";
+    public string Group => p.IsLibrary ? "Archive" : "Cubase palettes";
     public Brush Strip => Ui.Strip(p.Colors);
     public override string ToString() => $"{Title}, {(p.IsActive ? "Active in Cubase, " : "")}{Sub}";
 }

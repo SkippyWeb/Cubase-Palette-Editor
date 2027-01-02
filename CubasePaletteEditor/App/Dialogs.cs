@@ -75,7 +75,7 @@ public sealed class NewPaletteWindow : Window
     private readonly ComboBox _size = new() { Width = 170 };
     private readonly TextBox _name = new() { Width = 260 };
     private readonly RadioButton _toPreset = new() { Content = "A new color set in Cubase 16 (RAMPresets.xml)" };
-    private readonly RadioButton _toLib = new() { Content = "My library (only in this app, to copy colors from)" };
+    private readonly RadioButton _toLib = new() { Content = "Archive (only in this app, to copy colors from)" };
     private readonly RadioButton _toReplace = new() { Content = "Replace the colors of an existing palette:" };
     private readonly ComboBox _which = new() { Width = 330, Margin = new Thickness(28, 4, 0, 0) };
     private readonly CheckBox _keep = new() { Content = "Only recolor: keep names, positions and \"-----\" divider rows", IsChecked = true, Margin = new Thickness(28, 6, 0, 0) };

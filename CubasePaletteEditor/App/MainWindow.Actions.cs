@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -124,7 +125,7 @@ public partial class MainWindow
     private void OnMovePalette(object s, RoutedEventArgs e)
     {
         if (Cur is not { } p || !(p.IsLibrary ? _ws.PresetsPath != null : p.CanDelete)) return;
-        string to = p.IsLibrary ? "Cubase" : "My library", name = p.Name;
+        string to = p.IsLibrary ? "Cubase" : "the Archive", name = p.Name;
         bool Taken(string n) => Ed.Palettes.Any(o => o.Key != p.Key && o.IsLibrary != p.IsLibrary && o.Name == n);
         while (Taken(name))
         {
@@ -145,13 +146,13 @@ public partial class MainWindow
         bool c16 = _ws.PresetsPath != null;
         if (c16 && p.IsLibrary && Ed.Palettes.Any(o => o.IsPreset && o.Name == p.Name))
         {
-            Ask.Show(this, "This name is taken", $"Cubase already has a color set called \"{p.Name}\". Rename this library palette first.", "OK", "Close");
+            Ask.Show(this, "This name is taken", $"Cubase already has a color set called \"{p.Name}\". Rename the palette in the Archive first.", "OK", "Close");
             return;
         }
         string text = c16
             ? $"\"{p.Name}\" becomes the active color set in Cubase, instead of \"{old.Name}\"."
               + (old.IsPreset ? $" \"{old.Name}\" stays in the list." : $" The colors now in \"{old.Name}\" are replaced; the backup keeps them.")
-              + (p.IsLibrary ? " A copy is added to your Cubase color sets; the library keeps its own." : "")
+              + (p.IsLibrary ? " A copy is added to your Cubase color sets; the Archive keeps its own." : "")
             : $"The {Count(old.Colors.Count, "color")} in \"{old.Name}\" are replaced by those of \"{p.Name}\".";
         text += "\n\nTracks in existing projects can get a different color when another palette becomes active. Cubase tries to keep the same or a similar color, but does not always choose the right one. Save a copy of your project before you use it with the new palette.\n\nThe change takes effect when you save here and start Cubase again.";
         if (Ask.Show(this, $"Set \"{p.Name}\" as default?", text, "Set as default", "Cancel") < 0) return;
@@ -184,14 +185,36 @@ public partial class MainWindow
 
     private void OnOptions(object s, RoutedEventArgs e)
     {
-        var d = new OptionsWindow(this, _options, _ws.DefaultBackupRoot, _book.All);
+        var d = new OptionsWindow(this, _options, _ws.DefaultBackupRoot, _book.All, _ws.DefaultsPath, _ws.PresetsPath);
         if (d.ShowDialog() != true || !Try(() => d.Result.Save(OptionsFile), "The options could not be saved")) return;
         UseOptions(d.Result);
         foreach (var r in d.Rules) _book.Set(r);
         SaveRules();
         RulesChanged();
+        CheckUpdates();
         Status.Text = d.RulesChanged ? "Options saved. To change the presets in Cubase as well, click PLE." : "Options saved.";
     }
+
+    /// <summary>Shows a button at the top when GitHub has a newer version. Runs in the background and never complains.</summary>
+    private async void CheckUpdates()
+    {
+        ShowUpdate();
+        if (!_options.CheckUpdates) return;
+        await Task.Run(_updates.Check);
+        ShowUpdate();
+    }
+
+    private void ShowUpdate()
+    {
+        var v = _options.CheckUpdates ? _updates.Known : null;
+        UpdateBtn.Visibility = v > Ui.Version ? Visibility.Visible : Visibility.Collapsed;
+        if (v == null) return;
+        UpdateText.Text = $"Version {Updates.Text(v)} available";
+        System.Windows.Automation.AutomationProperties.SetName(UpdateBtn, UpdateText.Text);
+        UpdateBtn.ToolTip = $"You have version {Updates.Text(Ui.Version)}. Click to open the download page.";
+    }
+
+    private void OnUpdate(object s, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(Updates.Page) { UseShellExecute = true });
 
     private HelpWindow? _help;
     private void OnHelp(object s, RoutedEventArgs e)

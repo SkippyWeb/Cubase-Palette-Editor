@@ -20,10 +20,11 @@ You can directly **download** the application (see bottom of this page). No inst
 - Color your tracks by name: CPE makes presets for the Project Logical Editor (PLE) of Cubase, and a macro that runs them all
 - Filter by name, by PLE preset and by macro, and copy, move or delete everything the filter shows
 - Create, duplicate, rename and delete palettes, from scratch or from predefined ones
-- Keep palettes in your own library, and move them between the library and Cubase 16
+- Keep palettes in an archive, and move them between the Archive and Cubase 16
 - See at a glance which palette is active in Cubase 16, choose another one, or go back to the 16 factory colors
 - Get a warning before colors move to another position
 - Get an automatic backup of the old files before every change to the Cubase settings, in a folder of your choice
+- See a button at the top when there is a new version of CPE
 
 ## How to use it
 
@@ -50,6 +51,12 @@ A new macro name adds a macro. If you use the name of a macro that CPE made befo
 Every macro has its own presets, so your older macros keep working as they did when you change keywords for a new one. The names of the presets end with the code of their macro, for example `CPE DRUM (K7QF)`.
 
 If you remove a macro in Cubase, its presets stay. Click **PLE** and then **Clean up presets** to see which presets are still used by a macro, and to remove the ones you no longer need.
+
+## New versions
+
+When there is a newer version, CPE shows a green button at the top of the window. Click it to open the download page. CPE does not download or install anything itself.
+
+To know this, CPE asks GitHub for the latest version number, at most once a day. It sends no data about your palettes or Cubase. GitHub only sees your IP address, as with any visit to a website. You can turn this off in Options. Versions before 1.3 do not have this check.
 
 ## Why tracks can change color
 

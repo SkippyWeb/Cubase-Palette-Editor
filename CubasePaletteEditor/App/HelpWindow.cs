@@ -35,7 +35,7 @@ public sealed class AboutWindow : Window
         TextBlock.SetTextAlignment(s, TextAlignment.Center);
         s.Children.Add(Paper.Icon());
         s.Children.Add(new TextBlock { Text = "Cubase Palette Editor (CPE)", FontSize = 20, FontWeight = FontWeights.SemiBold });
-        s.Children.Add(new TextBlock { Text = "Version 1.2.1, 31 December 26", Margin = new(0, 10, 0, 0) });
+        s.Children.Add(new TextBlock { Text = $"Version {Core.Updates.Text(Ui.Version)}, 2 January 27", Margin = new(0, 10, 0, 0) });
         s.Children.Add(new TextBlock { Text = "Made with C#, WPF and .NET 10", FontSize = 11.5, Foreground = Ui.Brush(0xFF5B6470), Margin = new(0, 2, 0, 0) });
         TextBlock Para(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, LineHeight = 20, Margin = new(0, 14, 0, 0) };
         s.Children.Add(new TextBlock(Link("www.skippystudio.nl", "https://www.skippystudio.nl")) { Margin = new(0, 8, 0, 0) });
@@ -152,9 +152,10 @@ public sealed class HelpWindow : Window
             - The palette named "Default" :: The color set that comes with Cubase 16. "Default" is only its name; it is active only if it has the green label. The line below it says whether it still has the 16 factory colors or was edited. You can change its colors, but not rename or delete it.
             - Set as Default :: Makes the selected palette the active one in Cubase. It gets the green label ACTIVE IN CUBASE.
             - Factory reset :: Puts the 16 standard Cubase colors back into the selected palette. Its current colors and names are replaced, so duplicate the palette first if you want to keep them.
-            - My library :: Palettes that exist only in this app, for example to copy colors from.
-            - Move to My library :: Takes the selected palette out of Cubase and keeps it in your library. This is not possible for the active palette and for the palette named "Default". Use Duplicate to put a copy of those in your library.
-            - Move to Cubase :: Moves the selected palette from your library to Cubase 16, where you can then choose it. Older versions of Cubase hold only one palette.
+            - Cubase palettes :: The palettes in Cubase itself. In Cubase 16 you can choose between them.
+            - Archive :: Palettes that exist only in this app, for example to copy colors from.
+            - Move to Archive :: Takes the selected palette out of Cubase and keeps it in the Archive. This is not possible for the active palette and for the palette named "Default". Use Duplicate to put a copy of those in the Archive.
+            - Move to Cubase :: Moves the selected palette from the Archive to Cubase 16, where you can then choose it. Older versions of Cubase hold only one palette.
             """),
         ("PLE presets", """
             Cubase can color tracks by their name, with presets for its Project Logical Editor (PLE). This app can make those presets for you. A preset looks up its color by name, so it also works after you switch to another palette that has a color with exactly the same name.
@@ -189,8 +190,10 @@ public sealed class HelpWindow : Window
             """),
         ("Options", """
             Click the cog-wheel at the top. Nothing changes until you click Save options.
+            - Cubase files :: Shows which files are open, and the folder they are in. Open folder opens that folder in Windows. To open the files of another Cubase version, click Open in the main window.
             - Backups :: Shows where backups go. Normally that is the folder "CPE Backups" next to Defaults.xml. Click Browse to choose another folder, for example on another drive; each Cubase version then gets its own subfolder there. Use default folder brings the normal folder back. Existing backups stay where they are. If the folder cannot be reached, the app does not save and tells you.
             - Section dividers :: The text and color that Insert divider uses. Dividers already in your palettes do not change.
+            - New versions :: When there is a newer version of this app, a green button appears at the top of the main window. Click it to open the download page. The app asks GitHub for the latest version number, at most once a day. It sends no data about your palettes or Cubase; GitHub only sees your IP address, as with any visit to a website. Without internet, nothing is shown. Untick the box if you do not want this.
             - PLE presets, track types ticked at first :: The types for a color that has no preset settings yet. Colors that already have settings do not change.
             - PLE presets, reset all colors :: Four buttons that change all colors at once, in all palettes: turn off all PLE presets, take all presets out of the macro, put all presets in the macro, or give every color the track types that are ticked above. This changes the settings in this app. To change the presets in Cubase as well, click PLE and create them again.
             """),

@@ -120,7 +120,7 @@ public sealed class SeriesWindow : Window
 public sealed class ToPaletteWindow : Window
 {
     private readonly RadioButton _copy = new() { Content = "Copy: they also stay where they are", IsChecked = true, GroupName = "how" }, _move = new() { Content = "Move: they are removed from the current palette", GroupName = "how" };
-    private readonly RadioButton _cubase = new() { Content = "Cubase 16 color set", GroupName = "where" }, _lib = new() { Content = "My library (only in this app)", GroupName = "where" };
+    private readonly RadioButton _cubase = new() { Content = "Cubase 16 color set", GroupName = "where" }, _lib = new() { Content = "Archive (only in this app)", GroupName = "where" };
     private readonly TextBox _name = new();
 
     public bool Move => _move.IsChecked == true;

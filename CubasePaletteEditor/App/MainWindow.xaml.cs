@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private static readonly string LastFile = Path.Combine(Home, "last-file.txt");
     private static readonly string OptionsFile = Path.Combine(Home, "Options.json");
     private Options _options = new();
+    private readonly Updates _updates = new(Path.Combine(Home, "Updates.json"));
     private readonly Workspace _ws = new(Path.Combine(Home, "Library.json"));
     private readonly ColorPicker _picker = new();
     private readonly ObservableCollection<Row> _rows = [];
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
     public MainWindow(string? file)
     {
         InitializeComponent();
+        Title = "Cubase Palette Editor V" + Updates.Text(Ui.Version);
         UseOptions(PaletteEditor.Core.Options.Load(OptionsFile));
         PickerHost.Content = _picker;
         PreviewMouseMove += OnListMove; PreviewMouseLeftButtonUp += OnListUp; // window-wide, so fast drags out of the list count too
@@ -60,7 +62,8 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             string? f = file ?? (File.Exists(LastFile) ? File.ReadAllText(LastFile).Trim() : null);
-            if (f != null && File.Exists(f)) Open(f); else Try(_ws.OpenLibraryOnly, "Your library could not be read");
+            if (f != null && File.Exists(f)) Open(f); else Try(_ws.OpenLibraryOnly, "Your archive could not be read");
+            CheckUpdates();
         };
     }
 
@@ -78,7 +81,7 @@ public partial class MainWindow : Window
 
     private void Open(string path)
     {
-        if (!Try(() => _ws.Open(path), "This file could not be opened")) { if (Ed.Palettes.Count == 0) Try(_ws.OpenLibraryOnly, "Your library could not be read"); return; }
+        if (!Try(() => _ws.Open(path), "This file could not be opened")) { if (Ed.Palettes.Count == 0) Try(_ws.OpenLibraryOnly, "Your archive could not be read"); return; }
         _current = Ed.Palettes[0].Key;
         Try(() => { Directory.CreateDirectory(Home); File.WriteAllText(LastFile, _ws.DefaultsPath!); }, "The last used file could not be remembered");
         string? note = null;
@@ -200,7 +203,7 @@ public partial class MainWindow : Window
         if (!ok) return false;
         _current = Ed.Palettes[Math.Max(0, at)].Key;
         Refresh();
-        Status.Text = r!.BackupFolder == null ? "Library saved." : $"Saved {string.Join(" and ", r.Written.Select(Path.GetFileName))}.";
+        Status.Text = r!.BackupFolder == null ? "Archive saved." : $"Saved {string.Join(" and ", r.Written.Select(Path.GetFileName))}.";
         if (r.BackupFolder != null && Ask.Info(this, "Saved, and a backup was created", $"Your palettes are saved in {string.Join(" and ", r.Written.Select(Path.GetFileName))}.\n\nA backup directory with the previous version was created:\n{r.BackupFolder}", "Open backup folder"))
             Process.Start(new ProcessStartInfo(r.BackupFolder) { UseShellExecute = true });
         return true;
@@ -233,17 +236,17 @@ public partial class MainWindow : Window
         _busy = false;
 
         var c = Cur;
-        FileText.Text = _ws.DefaultsPath == null ? "No file open" : (Ed.IsDirty ? "Not saved  ·  " : "") + "Defaults.xml" + (_ws.PresetsPath != null ? " + RAMPresets.xml" : "") + "  ·  " + Path.GetDirectoryName(_ws.DefaultsPath);
-        FileText.ToolTip = _ws.PresetsPath == null ? _ws.DefaultsPath : _ws.DefaultsPath + "\n" + _ws.PresetsPath;
+        UnsavedText.Visibility = Ed.IsDirty ? Visibility.Visible : Visibility.Collapsed;
+        OpenBtn.ToolTip = _ws.DefaultsPath == null ? "Open a Defaults.xml" : "Open another Defaults.xml. Open now:\n" + _ws.DefaultsPath;
         SaveBtn.IsEnabled = Ed.IsDirty; BackupBtn.IsEnabled = _ws.DefaultsPath != null; UndoBtn.IsEnabled = Ed.CanUndo; RedoBtn.IsEnabled = Ed.CanRedo;
         PalTitle.Text = c?.Name ?? ""; ActiveBadge.Visibility = c?.IsActive == true ? Visibility.Visible : Visibility.Collapsed;
-        ShelfBtn.Content = c?.IsLibrary == true ? "Move to Cubase" : "Move to My library";
+        ShelfBtn.Content = c?.IsLibrary == true ? "Move to Cubase" : "Move to Archive";
         ShelfBtn.IsEnabled = c != null && (c.IsLibrary ? _ws.PresetsPath != null : c.CanDelete);
         ShelfBtn.ToolTip = c == null ? null
-            : c.IsLibrary ? (_ws.PresetsPath != null ? "Move this palette from your library to the color sets of Cubase 16" : "Only Cubase 16 can hold more than one palette. Open the settings of Cubase 16 first.")
-            : c.CanDelete ? "Take this palette out of Cubase and keep it in your library"
-            : c.IsActive ? "This palette is active in Cubase. Set another palette as default first, or use Duplicate to put a copy in your library."
-            : "Cubase needs this palette. Use Duplicate to put a copy in your library.";
+            : c.IsLibrary ? (_ws.PresetsPath != null ? "Move this palette from the Archive to the color sets of Cubase 16" : "Only Cubase 16 can hold more than one palette. Open the settings of Cubase 16 first.")
+            : c.CanDelete ? "Take this palette out of Cubase and keep it in the Archive"
+            : c.IsActive ? "This palette is active in Cubase. Set another palette as default first, or use Duplicate to put a copy in the Archive."
+            : "Cubase needs this palette. Use Duplicate to put a copy in the Archive.";
         ColorTools.IsEnabled = DupBtn.IsEnabled = c != null;
         RenBtn.IsEnabled = c?.CanRename == true; DelPalBtn.IsEnabled = c?.CanDelete == true;
         DefBtn.IsEnabled = c is { SetKey: null, Colors.Count: > 0 } && _ws.Default != null; ResetBtn.IsEnabled = c != null && _ws.FactoryColors.Count > 0 && !c.SameColors(_ws.FactoryColors);

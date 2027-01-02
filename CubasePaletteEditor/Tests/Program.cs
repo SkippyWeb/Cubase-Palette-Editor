@@ -223,6 +223,20 @@ string of = Path.Combine(Path.GetTempPath(), $"cpe-options-{Guid.NewGuid():N}.js
 Check(Options.Load(of) == new Options(), "no options file gives defaults");
 var opt = new Options(@"D:\Back ups", "~ é & ~", 0xFFAA5500); opt.Save(of);
 Check(Options.Load(of) == opt, "options survive saving");
+(opt with { CheckUpdates = false }).Save(of); Check(!Options.Load(of).CheckUpdates, "the check for new versions stays off");
+File.WriteAllText(of, "{\"DividerText\":\"==\"}"); Check(Options.Load(of).CheckUpdates, "options of an earlier version check for new versions");
+{
+    Version? V(string? t) => Updates.Parse(t);
+    Check(V("V1.3") == V("1.3.0") && V("1.3.0.0") == V("v1.3") && V("V1.10") > V("V1.9.9") && V("V1.3") > V("V1.2.1") && V("V1.3.1") > V("V1.3"), "versions compare as numbers");
+    Check(new[] { null, "", "V2", "1.3-beta", "1.3 <b>", "99999999.1", "latest" }.All(t => V(t) == null), "other tags are ignored");
+    Check(Updates.Text(V("V1.3.0")!) == "1.3" && Updates.Text(V("1.2.1")!) == "1.2.1", "version texts");
+    Check(Updates.Read("{\"tag_name\":\"V1.4\"}") == V("1.4") && new[] { "", "<html>", "[]", "{}", "{\"tag_name\":4}" }.All(j => Updates.Read(j) == null), "the answer of GitHub");
+    string uf = Path.Combine(tmp, "updates", "Updates.json"); var u = new Updates(uf); var t0 = DateTime.UtcNow;
+    Check(u.Known == null && u.Due(t0), "never checked");
+    u.Remember(V("1.4")!, t0);
+    Check(u.Known == V("1.4") && !u.Due(t0.AddHours(23)) && u.Due(t0.AddHours(25)) && u.Due(t0.AddDays(-2)), "one check a day, also when the clock was wrong");
+    File.WriteAllText(uf, "{ broken"); Check(u.Known == null && u.Due(t0), "damaged file means check again");
+}
 File.WriteAllText(of, "{ broken"); Check(Options.Load(of) == new Options(), "damaged options file gives defaults");
 File.Delete(of);
 var bl = l.SetItem(2, ColorEntry.Divider());
