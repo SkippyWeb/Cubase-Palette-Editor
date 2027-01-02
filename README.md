@@ -119,4 +119,44 @@ Cubase is a trademark of Steinberg Media Technologies GmbH. This application is 
 
 Both versions work the same. There is no installer: download the file and start it. All versions are on the [releases page](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases).
 
-The program is not digitally signed, so Windows may show "Windows protected your PC". If you downloaded it from this page, click **More info** and then **Run anyway**.
+Windows may show the message "Windows protected your PC" when you start the program. See [below](#windows-protected-your-pc) what this means and what to do.
+
+## "Windows protected your PC"
+
+When you start CPE for the first time, Windows may show a blue window with the text "Windows protected your PC". This message comes from Microsoft Defender SmartScreen, a part of Windows that checks programs downloaded from the internet. It appears when Windows does not recognize a program, because the program has no digital signature and not many people have downloaded it yet. It does not mean that Windows found a virus.
+
+What to do:
+
+1. Check that you downloaded the file from this GitHub page. If you got it somewhere else, delete it and [download](#download) it here.
+2. Click **More info** in the blue window. The name of the file appears, with "Unknown publisher".
+3. Click **Run anyway**.
+
+Windows normally asks this only once for each downloaded file. A new version of CPE is a new file, so the message can come back after an update. Your browser may also warn you during the download that the file is not commonly downloaded. You can then choose to keep the file.
+
+Is there no **Run anyway** button? Then the computer may be managed by a company or school that does not allow unknown programs. On some Windows 11 computers, **Smart App Control** blocks unsigned programs, and it has no button to allow a single program. CPE may then not run on that computer.
+
+If you have any doubts, scan the file with your virus scanner first, or do not run it.
+
+## Why CPE is not code-signed
+
+CPE has no installer: the file you download is the program itself. That file is not code-signed.
+
+A code signature is a digital signature that a software maker adds to a program. To get one, the maker needs a certificate from a recognized company, which first checks who the maker is. The signature tells you two things:
+
+- **Who made the program.** Windows shows the name of the maker instead of "Unknown publisher".
+- **That the file has not been changed** since the maker signed it.
+
+A signature does not tell you that a program is safe or free of errors. It also does not always prevent the SmartScreen message, because a new signed program can be unknown to Windows too.
+
+Such a certificate costs money, usually every year. CPE is a free, non-commercial program, so Skippy Studio has chosen not to buy one.
+
+For you, this means that Windows cannot confirm who made the file or that it is unchanged. You can do this instead:
+
+- **Download CPE only from this GitHub page.**
+- **Compare the checksum.** The [releases page](https://github.com/SkippyWeb/Cubase-Palette-Editor/releases) shows a SHA-256 code next to each program file, under **Assets**. Use the copy button to get the whole code. Open PowerShell in the folder with your download and type the command below. If the code is the same, apart from capital letters and the text `sha256:`, your file is identical to the one on GitHub.
+
+  ```
+  Get-FileHash "Cubase.Palette.Editor.with.NET.exe" | Format-List
+  ```
+
+- **Look at the source code.** It is all on this page, and you can [build the program yourself](#build-it-yourself).
